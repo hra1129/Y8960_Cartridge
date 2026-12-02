@@ -150,7 +150,7 @@ module opllex (
 		.o_IMP_FLUC_SIGNED_MO		( 					),		//	no use
 		.o_IMP_FLUC_SIGNED_RO		( 					),		//	no use
 		.i_ACC_SIGNED_MOVOL			( 5'd15				),		//	Melody volume level: -16...15 (SIGNED)
-		.i_ACC_SIGNED_ROVOL			( 5'd15				),		//	Drum volume level  : -16...15 (SIGNED)
+		.i_ACC_SIGNED_ROVOL			( -5'sd15			),		//	Drum volume level  : -16...15 (SIGNED). Negative: YM2413 datasheet mixes RO in opposite phase to MO
 		.o_ACC_SIGNED_STRB			( 					),		//	no use
 		.o_ACC_SIGNED_L				( sound_l_out		),		//	sound out
 		.o_ACC_SIGNED_R				( sound_r_out		)		//	sound out

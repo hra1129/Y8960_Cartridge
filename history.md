@@ -2074,3 +2074,9 @@ v0.9.15 リリース後に確認した Nuked-OPL3 との差 (BD モジュレー�
   - 2026/11/18 のサンプル修正 (スロット検出と終了時の復元) の実機確認、VOLCMP のソースの入手と同じ修正。
   - system_controller / ssram / i2s_audio の tb のポートを RTL に合わせる。
   - jtopl と Nuked の差のうち未修正のもの (2026/11/15 の「既知の残差」)。
+## 2026/12/03 OPLL の MO/RO を逆相で合成
+
+- YM2413 のアプリケーション回路では、MO と RO を MIX アンプの + と − に入れている (「Mo と Ro は逆位相の関係で MIX して下さい」)。
+- これまでは MO と RO を同じ符号で足していた。
+- `ikaopll_patch/opll.v`: IKAOPLL の `i_ACC_SIGNED_ROVOL` を `5'd15` から `-5'sd15` に変更した。RO (リズム) が符号反転して足される (= MO − RO)。音量の大きさと乗算器の数は変わらない。
+- 検証: ikaopll_patch/test001 は Errors: 0 (このテストは RO の極性を見ていない)。合成と実機確認は未実施。
