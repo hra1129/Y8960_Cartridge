@@ -90,6 +90,8 @@
         <File path="src/system_controller/system_controller.v" type="file.verilog" enable="1"/>
         <File path="src/timer/msx_timer.v" type="file.verilog" enable="1"/>
         <File path="src/timer/msx_timer_core.v" type="file.verilog" enable="1"/>
+        <File path="src/ppi_1bit_sound/ppi_1bit_sound.v" type="file.verilog" enable="1"/>
+        <File path="src/tr_pcm/tr_pcm.v" type="file.verilog" enable="1"/>
         <File path="src/y8960_address_decode/y8960_address_decode.v" type="file.verilog" enable="1"/>
         <File path="src/y8960_cartridge_tangprimer25k.v" type="file.verilog" enable="1"/>
         <File path="src/Y8960_Cartridge_TangPrimer25K.cst" type="file.cst" enable="1"/>

@@ -108,6 +108,10 @@ module tb ();
 	wire			bus_ssg_cs;
 	wire			bus_scc_cs;
 	wire			bus_opm_cs;
+	wire			bus_pcm_cs;
+	reg				bus_pcm_ready = 1'b1;
+	wire			bus_ppi_cs;
+	reg				bus_ppi_ready = 1'b1;
 	wire	[7:0]	bus_rdata;
 	wire			bus_rdata_en;
 	wire			bus_sysctrl_cs;
@@ -135,6 +139,8 @@ module tb ();
 		.bus_ssg_cs				( bus_ssg_cs			),
 		.bus_scc_cs				( bus_scc_cs			),
 		.bus_opm_cs				( bus_opm_cs			),
+		.bus_pcm_cs				( bus_pcm_cs			),
+		.bus_ppi_cs				( bus_ppi_cs			),
 		.bus_sysctrl_cs			( bus_sysctrl_cs		),
 		.bus_timer_ready		( 1'b1					),
 		.bus_opll_ready			( 1'b1					),
@@ -142,6 +148,8 @@ module tb ();
 		.bus_ssg_ready			( 1'b1					),
 		.bus_scc_ready			( 1'b1					),
 		.bus_opm_ready			( 1'b1					),
+		.bus_pcm_ready			( bus_pcm_ready			),
+		.bus_ppi_ready			( bus_ppi_ready			),
 		.bus_sysctrl_ready		( 1'b1					),
 		.memory_io_en			( memory_io_en			),
 		.led					( led					)
@@ -297,6 +305,46 @@ module tb ();
 		check_decode( "timer io (disabled)",  { 8'h00, c_timer1_io }, 1'b1, 1'b1, c_cs_none );
 		check_decode( "opm io (disabled)",    { 8'h00, c_opm_io }, 1'b1, 1'b1, c_cs_none );
 		//	sysctrl and undecoded I/O ports do not depend on the enabler
+		access( 16'h12A4, 1'b1, 1'b1, 8'h00 );
+		check( "PCM A4h write always selected (upper address ignored)", bus_pcm_cs && bus_ready );
+		bus_pcm_ready = 1'b0;
+		#1;
+		check( "PCM ready aggregation", bus_pcm_cs && !bus_ready );
+		bus_pcm_ready = 1'b1;
+		idle();
+		check( "PCM idle not selected", !bus_pcm_cs );
+		access( 16'h00A5, 1'b1, 1'b0, 8'h00 );
+		check( "PCM A5h read always selected", bus_pcm_cs && bus_ready );
+		idle();
+		access( 16'h00A4, 1'b0, 1'b1, 8'h00 );
+		check( "PCM memory access not selected", !bus_pcm_cs && bus_scc_cs );
+		idle();
+		access( 16'h00A6, 1'b1, 1'b1, 8'h00 );
+		check( "PCM adjacent port not selected", !bus_pcm_cs && !bus_ready );
+		idle();
+		access( 16'h12AA, 1'b1, 1'b1, 8'h80 );
+		check( "PPI AAh write always selected (upper address ignored)", bus_ppi_cs && bus_ready );
+		bus_ppi_ready = 1'b0;
+		#1;
+		check( "PPI ready aggregation", bus_ppi_cs && !bus_ready );
+		bus_ppi_ready = 1'b1;
+		idle();
+		access( 16'h00AB, 1'b1, 1'b1, 8'h0F );
+		check( "PPI ABh write selected", bus_ppi_cs && bus_ready );
+		idle();
+		access( 16'h00AA, 1'b1, 1'b0, 8'h00 );
+		check( "PPI AAh read not answered", !bus_ppi_cs && !bus_ready && !bus_rdata_en );
+		idle();
+		access( 16'h00AB, 1'b1, 1'b0, 8'h00 );
+		check( "PPI ABh read not answered", !bus_ppi_cs && !bus_ready && !bus_rdata_en );
+		idle();
+		access( 16'h00AA, 1'b0, 1'b1, 8'h00 );
+		check( "PPI memory access not selected", !bus_ppi_cs && bus_scc_cs );
+		idle();
+		access( 16'h00A9, 1'b1, 1'b1, 8'h00 );
+		check( "PPI adjacent port A9h not selected", !bus_ppi_cs && !bus_ready );
+		idle();
+
 		check_decode( "sysctrl io",           { 8'h00, c_sysctrl_io },   1'b1, 1'b1, c_cs_sysctrl );
 		check_decode( "unmapped io",          { 8'h00, c_unmapped_io },  1'b1, 1'b1, c_cs_none );
 

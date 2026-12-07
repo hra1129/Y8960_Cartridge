@@ -55,7 +55,9 @@
 //
 //-----------------------------------------------------------------------------
 
-module y8960cartridge_tangprimer25k (
+module y8960cartridge_tangprimer25k #(
+	parameter		BUILTIN = 0			//	0: cartridge, 1: built-in (SSG/PCM readback)
+) (
 	input			clk_28m,				//	H5	28.63636MHz MSX clock
 	input			clk_50m,				//	E2	50.00000MHz audio base clock (on board)
 	//	slot
@@ -108,6 +110,15 @@ module y8960cartridge_tangprimer25k (
 	wire			w_bus_ssg_cs;
 	wire			w_bus_scc_cs;
 	wire			w_bus_opm_cs;
+	wire			w_bus_pcm_cs;
+	wire			w_bus_pcm_ready;
+	wire	[7:0]	w_bus_pcm_rdata;
+	wire			w_bus_pcm_rdata_en;
+	wire signed [7:0]	w_pcm_sound_out;
+	reg				ff_pcm_enable = 1'b0;
+	wire			w_bus_ppi_cs;
+	wire			w_bus_ppi_ready;
+	wire			w_1bit_sound_out;
 
 	wire			w_bus_timer_ready;
 	wire	[7:0]	w_bus_timer_rdata;
@@ -285,6 +296,15 @@ module y8960cartridge_tangprimer25k (
 	// ---------------------------------------------------------
 	always @( posedge clk_42m ) begin
 		if( !w_reset_n ) begin
+			ff_pcm_enable <= 1'b0;
+		end
+		else begin
+			ff_pcm_enable <= ~ff_pcm_enable;
+		end
+	end
+
+	always @( posedge clk_42m ) begin
+		if( !w_reset_n ) begin
 			ff_divider	<= 4'd0;
 			ff_enable	<= 1'b0;
 		end
@@ -367,6 +387,8 @@ module y8960cartridge_tangprimer25k (
 		.bus_ssg_cs				( w_bus_ssg_cs				),
 		.bus_scc_cs				( w_bus_scc_cs				),
 		.bus_opm_cs				( w_bus_opm_cs				),
+		.bus_pcm_cs				( w_bus_pcm_cs				),
+		.bus_ppi_cs				( w_bus_ppi_cs				),
 		.bus_sysctrl_cs			( w_bus_sysctrl_cs			),
 		.bus_timer_ready		( w_bus_timer_ready			),
 		.bus_opll_ready			( w_bus_opll_ready			),
@@ -374,13 +396,15 @@ module y8960cartridge_tangprimer25k (
 		.bus_ssg_ready			( w_bus_ssg_ready			),
 		.bus_scc_ready			( w_bus_scc_ready			),
 		.bus_opm_ready			( w_bus_opm_ready			),
+		.bus_pcm_ready			( w_bus_pcm_ready			),
+		.bus_ppi_ready			( w_bus_ppi_ready			),
 		.bus_sysctrl_ready		( w_bus_sysctrl_ready		),
 		.memory_io_en			( w_mixer_reg_en			),
 		.led					(							)
 	);
 
-	assign w_bus_rdata		= w_bus_timer_rdata & w_bus_opl2_rdata & w_bus_ssg_rdata & w_bus_scc_rdata & w_bus_sysctrl_rdata & w_bus_scc_bank_rdata & w_bus_opm_rdata & w_bus_decode_rdata;
-	assign w_bus_rdata_en	= w_bus_timer_rdata_en | w_bus_opl2_rdata_en | w_bus_ssg_rdata_en | w_bus_scc_rdata_en | w_bus_sysctrl_rdata_en | w_bus_scc_bank_rdata_en | w_bus_opm_rdata_en | w_bus_decode_rdata_en;
+	assign w_bus_rdata		= w_bus_timer_rdata & w_bus_opl2_rdata & w_bus_ssg_rdata & w_bus_scc_rdata & w_bus_sysctrl_rdata & w_bus_scc_bank_rdata & w_bus_opm_rdata & w_bus_decode_rdata & w_bus_pcm_rdata;
+	assign w_bus_rdata_en	= w_bus_timer_rdata_en | w_bus_opl2_rdata_en | w_bus_ssg_rdata_en | w_bus_scc_rdata_en | w_bus_sysctrl_rdata_en | w_bus_scc_bank_rdata_en | w_bus_opm_rdata_en | w_bus_decode_rdata_en | w_bus_pcm_rdata_en;
 	assign w_int_n			= w_timer_intr_n & w_opl2_intr_n & w_opm_intr_n;
 
 	scc_bank u_scc_bank (
@@ -483,7 +507,7 @@ module y8960cartridge_tangprimer25k (
 
 	// ---------------------------------------------------------
 	dual_ssg #(
-		.BUILTIN				( 0							)	//	Cartridge: SSG1 read is blocked (MSX main PSG exists)
+		.BUILTIN				( BUILTIN					)
 	) u_dual_ssg (
 		.clk					( clk_42m					),
 		.reset_n				( w_reset_n					),
@@ -506,6 +530,41 @@ module y8960cartridge_tangprimer25k (
 	);
 
 	assign led		= w_led;
+
+	// ---------------------------------------------------------
+	tr_pcm #(
+		.BUILTIN				( BUILTIN					)
+	) u_tr_pcm (
+		.clk					( clk_42m					),
+		.reset_n				( w_reset_n					),
+		.enable					( ff_pcm_enable				),
+		.bus_cs					( w_bus_pcm_cs				),
+		.bus_address			( w_bus_address[0]			),
+		.bus_write				( w_bus_write				),
+		.bus_valid				( w_bus_valid				),
+		.bus_ready				( w_bus_pcm_ready			),
+		.bus_wdata				( w_bus_wdata				),
+		.bus_rdata				( w_bus_pcm_rdata			),
+		.bus_rdata_en			( w_bus_pcm_rdata_en		),
+		.sound_in				( 8'sd0						),
+		.sound_out				( w_pcm_sound_out			)
+	);
+
+	// ---------------------------------------------------------
+	//	1bit sound port (PPI port C bit7). Write only in both BUILTIN modes,
+	//	because the main unit PPI answers reads.
+	// ---------------------------------------------------------
+	ppi_1bit_sound u_ppi_1bit_sound (
+		.clk					( clk_42m					),
+		.reset_n				( w_reset_n					),
+		.bus_cs					( w_bus_ppi_cs				),
+		.bus_address			( w_bus_address[0]			),
+		.bus_write				( w_bus_write				),
+		.bus_valid				( w_bus_valid				),
+		.bus_ready				( w_bus_ppi_ready			),
+		.bus_wdata				( w_bus_wdata				),
+		.sound_out				( w_1bit_sound_out			)
+	);
 
 	// ---------------------------------------------------------
 	scc u_scc (
@@ -681,6 +740,8 @@ module y8960cartridge_tangprimer25k (
 		.scc_r				( w_scc_sound_r_out			),
 		.opm_l				( w_opm_sound_l_out			),
 		.opm_r				( w_opm_sound_r_out			),
+		.pcm				( w_pcm_sound_out			),
+		.one_bit_sound		( w_1bit_sound_out			),
 		.ssg_volume			( w_ssg_volume				),
 		.opll_volume		( w_opll_volume				),
 		.opl2_volume		( w_opl2_volume				),

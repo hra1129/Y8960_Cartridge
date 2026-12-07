@@ -28,7 +28,9 @@
 // -----------------------------------------------------------------------------
 
 
-module tb ();
+module tb #(
+	parameter BUILTIN = 0
+) ();
 	localparam	clk_base	= 1_000_000_000_000.0/28_636_360;	//	ps
 	int				test_no;
 	int				i, j;
@@ -76,7 +78,7 @@ module tb ();
 	// --------------------------------------------------------------------
 	//	DUT
 	// --------------------------------------------------------------------
-	y8960cartridge_tangprimer25k u_dut (
+	y8960cartridge_tangprimer25k #( .BUILTIN(BUILTIN) ) u_dut (
 		.clk_28m				( clk					),
 		.clk_50m				( clk					),
 		.slot_reset_n			( slot_reset_n			),
@@ -364,6 +366,37 @@ module tb ();
 		wait( u_dut.w_wait_n === 1'b1 );
 		repeat( 50 ) @( negedge u_dut.clk_42m );
 		$display( "[INFO] boot done at %t", $time );
+		write_io( 16'h00A5, 8'h03 );
+		write_io( 16'h00A4, 8'd0 );
+		if( u_dut.w_pcm_sound_out !== 8'sd127 ) $fatal(1, "PCM write/playback integration");
+		read_io( 16'h00A5, data );
+		if( BUILTIN ) begin
+			if( data[6:0] !== 7'h03 ) $fatal(1, "Built-in PCM control readback: %02h", data);
+			read_io( 16'h00A4, data );
+			if( data[7:2] !== 6'd0 ) $fatal(1, "Built-in PCM counter readback: %02h", data);
+		end
+		else begin
+			if( data !== 8'hZZ ) $fatal(1, "Cartridge PCM A5h must leave slot bus Hi-Z");
+			read_io( 16'h00A4, data );
+			if( data !== 8'hZZ ) $fatal(1, "Cartridge PCM A4h must leave slot bus Hi-Z");
+		end
+		write_io( 16'h00A5, 8'd0 );
+		if( u_dut.w_pcm_sound_out !== 8'sd0 ) $fatal(1, "PCM mute integration");
+		$display( "[RESULT] PCM slot integration (BUILTIN=%0d): PASS", BUILTIN );
+		write_io( 16'h00AA, 8'h80 );
+		if( u_dut.w_1bit_sound_out !== 1'b1 ) $fatal(1, "1bit sound AAh write integration");
+		read_io( 16'h00AA, data );
+		if( data !== 8'hZZ ) $fatal(1, "1bit sound AAh read must leave slot bus Hi-Z");
+		read_io( 16'h00AB, data );
+		if( data !== 8'hZZ ) $fatal(1, "1bit sound ABh read must leave slot bus Hi-Z");
+		if( u_dut.w_1bit_sound_out !== 1'b1 ) $fatal(1, "1bit sound changed by read");
+		write_io( 16'h00AB, 8'h0E );
+		if( u_dut.w_1bit_sound_out !== 1'b0 ) $fatal(1, "1bit sound ABh bit reset integration");
+		write_io( 16'h00AB, 8'h0F );
+		if( u_dut.w_1bit_sound_out !== 1'b1 ) $fatal(1, "1bit sound ABh bit set integration");
+		write_io( 16'h00AA, 8'h00 );
+		if( u_dut.w_1bit_sound_out !== 1'b0 ) $fatal(1, "1bit sound AAh clear integration");
+		$display( "[RESULT] 1bit sound slot integration (BUILTIN=%0d): PASS", BUILTIN );
 		force u_dut.u_y8960_address_decode.ff_opl2_io_en = 1'b1;
 
 		opl_w( 8'h07, 8'h01 );

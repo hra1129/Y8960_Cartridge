@@ -49,6 +49,8 @@ module tb #(
 		.scc_r			( 11'sd0	),
 		.opm_l			( 16'sd0	),
 		.opm_r			( 16'sd0	),
+		.pcm			( 8'sd0		),
+		.one_bit_sound	( 1'b0		),
 		.ssg_volume		( 8'd0		),
 		.opll_volume	( 8'd128	),
 		.opl2_volume	( 8'd0		),

@@ -194,6 +194,8 @@ module tb ();
 		.bus_ssg_ready			( 1'b1					),
 		.bus_scc_ready			( 1'b1					),
 		.bus_opm_ready			( 1'b1					),
+		.bus_pcm_ready			( 1'b1					),
+		.bus_ppi_ready			( 1'b1					),
 		.bus_sysctrl_ready		( 1'b1					),
 		.memory_io_en			( memory_io_en			),
 		.led					( led					)

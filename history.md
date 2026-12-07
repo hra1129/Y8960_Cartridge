@@ -2080,3 +2080,19 @@ v0.9.15 リリース後に確認した Nuked-OPL3 との差 (BD モジュレー�
 - これまでは MO と RO を同じ符号で足していた。
 - `ikaopll_patch/opll.v`: IKAOPLL の `i_ACC_SIGNED_ROVOL` を `5'd15` から `-5'sd15` に変更した。RO (リズム) が符号反転して足される (= MO − RO)。音量の大きさと乗算器の数は変わらない。
 - 検証: ikaopll_patch/test001 は Errors: 0 (このテストは RO の極性を見ていない)。合成と実機確認は未実施。
+
+## 2026/12/07 朝: turboR PCM の取り込みと作業終了
+
+### 実施した変更
+
+- OCM-PLD からコピーした [tr_pcm.v](./fpga/Y8960_Cartridge_TangPrimer25K/src/tr_pcm/tr_pcm.v) を、既存の `clk` / `reset_n` / `bus_*` インターフェースに合わせた。42.95454 MHz のシステムクロックを使い、2 クロックに 1 回のイネーブルで元の PCM 動作周期（21.47727 MHz の 1364 クロック、約 63.5 µs）を維持した。
+- [トップ RTL](./fpga/Y8960_Cartridge_TangPrimer25K/src/y8960_cartridge_tangprimer25k.v) に PCM を接続し、A4h/A5h を常時有効にした。PCM 用の I/O Enabler や個別音量レジスタは追加していない。
+- トップの合成時パラメータ `BUILTIN` を SSG と PCM に共通化した。`0`（既定、カートリッジ版）では PCM のリードバック回路を生成せず、turboR 内蔵 PCM とのバス競合を防ぐ。`1`（本体内蔵版）では A4h のカウンタと A5h の制御・比較結果を読み出せる。書き込みと再生は両モードで有効。
+- PCM のモノラル出力を左右に等しく加算し、Master Volume のみを適用した。ミキサーの乗算器数と 12 クロック周期は変更していない。トップでは外部録音入力を無音に固定し、デジタル LPF はコピー元と同様に未実装。
+- [GOWIN EDA プロジェクト](./fpga/Y8960_Cartridge_TangPrimer25K/Y8960_Cartridge_TangPrimer25K.gprj) に PCM RTL を登録し、[readme.md](./readme.md) に切り替え方法と動作を追記した。
+
+### 検証結果と残作業
+
+- ModelSim: PCM 単体、アドレスデコード、ミキサー、ミキサーから I2S までの回帰テストは PASS。PCM の単／二重バッファ、1364 イネーブルごとの転送、ミュート、符号付き出力と Master Volume を確認した。
+- トップレベルのシミュレーションは両モードで PASS。カートリッジ版は A4h/A5h の読み出しでスロットのデータバスが Hi-Z のまま、本体内蔵版は両ポートでリードバックできることを確認した。既存の ADPCM メモリ読み書きも両モードで PASS（SRAM の TCSH 違反 0 件）。
+- GOWIN EDA での合成と実機確認は未実施。次回は合成後、実機で PCM 再生と turboR 内蔵 PCM との共存を確認する。

@@ -87,6 +87,8 @@ vlog ..\i2s_audio\i2s_audio.v
 vlog ..\msx_slot\msx_slot.v
 vlog ..\y8960_address_decode\y8960_address_decode.v
 vlog ..\mixer\mixier.v
+vlog ..\tr_pcm\tr_pcm.v
+vlog ..\ppi_1bit_sound\ppi_1bit_sound.v
 
 vlog ..\timer\msx_timer_core.v
 vlog ..\timer\msx_timer.v

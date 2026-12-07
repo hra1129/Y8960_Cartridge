@@ -68,6 +68,8 @@ module mixier (
 	input signed	[10:0]		scc_r,
 	input signed	[15:0]		opm_l,
 	input signed	[15:0]		opm_r,
+	input signed	[7:0]		pcm,
+	input						one_bit_sound,
 	input			[7:0]		ssg_volume,
 	input			[7:0]		opll_volume,
 	input			[7:0]		opl2_volume,
@@ -93,6 +95,7 @@ module mixier (
 	wire signed	[27:0]	w_scaled;
 	wire signed	[23:0]	w_master_out;
 	wire				w_master_state;
+	wire signed	[15:0]	w_1bit_ac;
 
 	assign w_gain			= w_volume[7] ? 8'd128 : { 1'b0, w_volume[6:0] };
 	assign w_product_raw	= w_sample * $signed({ 1'b0, w_gain });
@@ -100,7 +103,11 @@ module mixier (
 	assign w_sum			= ff_acc + w_product;
 	//	No attenuation after mixing: a full-scale 16bit source at volume 128 is
 	//	-6dBFS. Louder mixes are clipped by saturate_24().
-	assign w_scaled			= w_sum;
+	//	Mono PCM x64 x fixed gain 128 and the DC cut 1bit sound x fixed gain
+	//	128; add before master volume without another multiplier or changing
+	//	the 12-clock mixer cadence.
+	assign w_scaled			= w_sum + $signed({ {7{pcm[7]}}, pcm, 13'd0 })
+									+ $signed({ {5{w_1bit_ac[15]}}, w_1bit_ac, 7'd0 });
 	//	|ff_mix| <= 2^23 and gain <= 128, so the result always fits in 24 bits.
 	assign w_master_out		= w_product_raw[30:7];
 	assign w_master_state	= (ff_state == 4'd5) || (ff_state == 4'd11);
@@ -134,14 +141,35 @@ module mixier (
 		end
 	end
 
+	//	1bit sound DC cut: the same filter as SSG (fc = about 8.7Hz), so a
+	//	port left at 1 does not keep a DC offset, like the coupling capacitor
+	//	of a real MSX. The step is 2^14, the same p-p as SSG 1ch (10bit x16).
+	//	ff_1bit_dc is unsigned Q15.16.
+	reg			[30:0]	ff_1bit_dc = 31'd0;
+	wire signed	[31:0]	w_1bit_diff;
+
+	assign w_1bit_diff	= $signed({ 1'b0, one_bit_sound, 30'd0 }) - $signed({ 1'b0, ff_1bit_dc });
+	assign w_1bit_ac	= w_1bit_diff[31:16];
+
+	always @( posedge clk ) begin
+		if( !reset_n ) begin
+			ff_1bit_dc	<= 31'd0;
+		end
+		else if( ff_state == 4'd0 ) begin
+			ff_1bit_dc	<= ff_1bit_dc + { {15{w_1bit_ac[15]}}, w_1bit_ac };
+		end
+	end
+
 	//	Source level normalization (1ch peak, OPM = +-8191 as reference):
 	//	  SSG : 10bit per channel, AC +-512 after DC cut -> x16
 	//	  OPLL: 9bit x MOVOL(15) = +-3825 -> x2
 	//	  OPL2: 13bit operator         = +-4095 -> x2
 	//	  SCC : 8bit per channel       = +-120  -> x64
+	//	  PCM : 8bit mono              = +-128  -> x64
+	//	  1bit: mono, DC cut step 2^14 = +-16384 (no multiplier)
 	//	SSG (square wave) and SCC are about the same peak as FM 1ch. Their rich
 	//	harmonics mask the ADPCM drums when they are louder.
-	//	|w_sample| < 2^19 and the sum of 5 sources < 2^20, so the sum of
+	//	|w_sample| < 2^19 and the sum including PCM/1bit < 2^20, so the sum of
 	//	the products (x128) always fits in ff_acc (28bit).
 	always @(*) begin
 		w_sample	= 24'sd0;

@@ -13,6 +13,8 @@ module tb ();
 	reg signed	[10:0]	scc_r;
 	reg signed	[15:0]	opm_l;
 	reg signed	[15:0]	opm_r;
+	reg signed	[7:0]	pcm;
+	reg					one_bit_sound;
 	reg		[7:0]		ssg_volume;
 	reg		[7:0]		opll_volume;
 	reg		[7:0]		opl2_volume;
@@ -37,6 +39,8 @@ module tb ();
 		.scc_r			( scc_r			),
 		.opm_l			( opm_l			),
 		.opm_r			( opm_r			),
+		.pcm			( pcm			),
+		.one_bit_sound	( one_bit_sound	),
 		.ssg_volume		( ssg_volume	),
 		.opll_volume	( opll_volume	),
 		.opl2_volume	( opl2_volume	),
@@ -80,6 +84,8 @@ module tb ();
 		scc_r			= 11'sd0;
 		opm_l			= 16'sd0;
 		opm_r			= 16'sd0;
+		pcm				= 8'sd0;
+		one_bit_sound	= 1'b0;
 		ssg_volume		= 8'd128;
 		opll_volume		= 8'd128;
 		opl2_volume		= 8'd128;
@@ -200,6 +206,57 @@ module tb ();
 
 		master_volume	= 8'd96;
 		check_output( "full scale with OPM at master 75%", 24'sd6291455, -24'sd6291456 );
+
+		ssg_l = 13'd0;
+		ssg_r = 13'd0;
+		opll_l = 16'sd0;
+		opll_r = 16'sd0;
+		opl2_l = 16'sd0;
+		opl2_r = 16'sd0;
+		scc_l = 11'sd0;
+		scc_r = 11'sd0;
+		opm_l = 16'sd0;
+		opm_r = 16'sd0;
+		master_volume = 8'd128;
+		pcm = 8'sd127;
+		check_output( "PCM positive full scale, mono", 24'sd1040384, 24'sd1040384 );
+		pcm = -8'sd128;
+		check_output( "PCM negative full scale, mono", -24'sd1048576, -24'sd1048576 );
+		master_volume = 8'd64;
+		check_output( "PCM master volume 50%", -24'sd524288, -24'sd524288 );
+		master_volume = 8'd0;
+		check_output( "PCM master muted", 24'sd0, 24'sd0 );
+		master_volume = 8'd128;
+		opm_l = 16'sd1024;
+		opm_r = -16'sd2048;
+		check_output( "PCM mixed with stereo OPM", -24'sd917504, -24'sd1310720 );
+		pcm = 8'sd0;
+		opm_l = 16'sd0;
+		opm_r = 16'sd0;
+
+		//	1bit sound: step 2^14 x fixed gain 128, mono, before master volume
+		check_output( "1bit sound: idle is silent", 24'sd0, 24'sd0 );
+		force u_dut.ff_1bit_dc = 31'd0;
+		one_bit_sound = 1'b1;
+		check_output( "1bit sound: on, mono", 24'sd2097152, 24'sd2097152 );
+		master_volume = 8'd64;
+		check_output( "1bit sound: master volume 50%", 24'sd1048576, 24'sd1048576 );
+		master_volume = 8'd128;
+		release u_dut.ff_1bit_dc;
+		//	DC cut time constant: 2^16 x 12 clocks -> about e^-1 after it
+		repeat( 786_432 ) @( posedge clk );
+		#1;
+		if( audio_l_out >= 24'sd700000 && audio_l_out <= 24'sd850000 && audio_r_out == audio_l_out ) begin
+			$display( "OK   : 1bit sound: DC cut decay L=%0d R=%0d", audio_l_out, audio_r_out );
+		end
+		else begin
+			$display( "ERROR: 1bit sound: DC cut decay L=%0d R=%0d", audio_l_out, audio_r_out );
+			error_count = error_count + 1;
+		end
+		one_bit_sound = 1'b0;
+		force u_dut.ff_1bit_dc = 31'd0;
+		check_output( "1bit sound: off", 24'sd0, 24'sd0 );
+		release u_dut.ff_1bit_dc;
 
 		//	SSG DC cut (high-pass filter, time constant 2^16 x 12 clocks)
 		opll_l	= 16'sd0;

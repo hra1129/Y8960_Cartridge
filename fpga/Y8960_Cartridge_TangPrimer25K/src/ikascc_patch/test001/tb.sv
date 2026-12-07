@@ -154,6 +154,8 @@ module tb ();
 		.bus_ssg_ready			( 1'b1						),
 		.bus_scc_ready			( w_bus_scc_ready			),
 		.bus_opm_ready			( 1'b1						),
+		.bus_pcm_ready			( 1'b1						),
+		.bus_ppi_ready			( 1'b1						),
 		.bus_sysctrl_ready		( 1'b0						),
 		.memory_io_en			( w_mixer_reg_en			),
 		.led					(							)
