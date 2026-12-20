@@ -14,6 +14,7 @@ module tb ();
 	wire			bus_ready;
 	wire			sound_out;
 	integer			error_count = 0;
+	integer			high_clocks = 0;
 
 	ppi_1bit_sound u_dut (
 		.clk			( clk			),
@@ -28,6 +29,17 @@ module tb ();
 	);
 
 	always #(clk_base/2) clk = ~clk;
+
+	always @( posedge clk ) begin
+		if( sound_out ) begin
+			high_clocks = high_clocks + 1;
+		end
+	end
+
+	//	Make the current high pulse longer than the minimum width.
+	task wait_long_pulse();
+		repeat( 600 ) @( posedge clk );
+	endtask
 
 	task check( input string name, input condition );
 		if( condition ) begin
@@ -61,20 +73,34 @@ module tb ();
 
 		write( 1'b1, 1'b0, 8'h80 );
 		check( "AAh bit7=1", sound_out == 1'b1 );
+		wait_long_pulse();
 		write( 1'b1, 1'b0, 8'h7F );
 		check( "AAh bit7=0 (other bits ignored)", sound_out == 1'b0 );
 		write( 1'b1, 1'b1, 8'h0F );
 		check( "ABh 0Fh sets bit7", sound_out == 1'b1 );
 		write( 1'b1, 1'b1, 8'h0D );
 		check( "ABh 0Dh (bit6 set) is ignored", sound_out == 1'b1 );
+		wait_long_pulse();
 		write( 1'b1, 1'b1, 8'h0E );
 		check( "ABh 0Eh resets bit7", sound_out == 1'b0 );
 		write( 1'b1, 1'b1, 8'h7F );
 		check( "ABh 7Fh (bits6-4 don't care) sets bit7", sound_out == 1'b1 );
+		wait_long_pulse();
 		write( 1'b1, 1'b1, 8'h82 );
 		check( "ABh mode set clears bit7", sound_out == 1'b0 );
 		write( 1'b0, 1'b0, 8'h80 );
 		check( "write without cs is ignored", sound_out == 1'b0 );
+
+		//	Key click in R800 mode: 0Fh and 0Eh only a few usec apart.
+		high_clocks = 0;
+		write( 1'b1, 1'b1, 8'h0F );
+		write( 1'b1, 1'b1, 8'h0E );
+		check( "short pulse is kept high", sound_out == 1'b1 );
+		repeat( 600 ) @( posedge clk );
+		#1;
+		check( $sformatf( "short pulse is stretched to 512 clocks (%0d)", high_clocks ), high_clocks == 512 );
+		check( "short pulse ends after the minimum width", sound_out == 1'b0 );
+
 		write( 1'b1, 1'b0, 8'h80 );
 		@( negedge clk );
 		bus_cs		= 1'b1;

@@ -1532,7 +1532,7 @@
                 "InstLine": 558,
                 "InstName": "u_ppi_1bit_sound",
                 "ModuleFile": "C:/Users/hra/Documents/github/HRA_product/Y8960_Cartridge/fpga/Y8960_Cartridge_TangPrimer25K/src/ppi_1bit_sound/ppi_1bit_sound.v",
-                "ModuleLine": 63,
+                "ModuleLine": 69,
                 "ModuleName": "ppi_1bit_sound"
             },
             {

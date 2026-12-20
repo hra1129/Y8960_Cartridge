@@ -411,19 +411,20 @@ module tb #(
 		mem_access( 16'h7FE1, 1'b1, 8'd0, data );
 		if( u_dut.w_pcm_sound_out !== 8'sd0 ) $fatal(1, "PCM MMIO mute integration");
 		$display( "[RESULT] PCM slot integration (BUILTIN=%0d): PASS", BUILTIN );
+		//	Check the latch: sound_out keeps a short high pulse for 512 clocks.
 		write_io( 16'h00AA, 8'h80 );
-		if( u_dut.w_1bit_sound_out !== 1'b1 ) $fatal(1, "1bit sound AAh write integration");
+		if( u_dut.u_ppi_1bit_sound.ff_sound !== 1'b1 ) $fatal(1, "1bit sound AAh write integration");
 		read_io( 16'h00AA, data );
 		if( data !== 8'hZZ ) $fatal(1, "1bit sound AAh read must leave slot bus Hi-Z");
 		read_io( 16'h00AB, data );
 		if( data !== 8'hZZ ) $fatal(1, "1bit sound ABh read must leave slot bus Hi-Z");
-		if( u_dut.w_1bit_sound_out !== 1'b1 ) $fatal(1, "1bit sound changed by read");
+		if( u_dut.u_ppi_1bit_sound.ff_sound !== 1'b1 ) $fatal(1, "1bit sound changed by read");
 		write_io( 16'h00AB, 8'h0E );
-		if( u_dut.w_1bit_sound_out !== 1'b0 ) $fatal(1, "1bit sound ABh bit reset integration");
+		if( u_dut.u_ppi_1bit_sound.ff_sound !== 1'b0 ) $fatal(1, "1bit sound ABh bit reset integration");
 		write_io( 16'h00AB, 8'h0F );
-		if( u_dut.w_1bit_sound_out !== 1'b1 ) $fatal(1, "1bit sound ABh bit set integration");
+		if( u_dut.u_ppi_1bit_sound.ff_sound !== 1'b1 ) $fatal(1, "1bit sound ABh bit set integration");
 		write_io( 16'h00AA, 8'h00 );
-		if( u_dut.w_1bit_sound_out !== 1'b0 ) $fatal(1, "1bit sound AAh clear integration");
+		if( u_dut.u_ppi_1bit_sound.ff_sound !== 1'b0 ) $fatal(1, "1bit sound AAh clear integration");
 		$display( "[RESULT] 1bit sound slot integration (BUILTIN=%0d): PASS", BUILTIN );
 		mem_access( 16'h7FFF, 1'b1, BUILTIN ? 8'h11 : 8'h01, data );
 		mem_access( 16'h7FFF, 1'b0, 8'd0, data );

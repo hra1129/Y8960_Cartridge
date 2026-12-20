@@ -60,6 +60,12 @@
 //	  AAh write                : 1bit sound = bus_wdata[7]
 //	  ABh write 0xxx_111xb     : bit set/reset of port C bit7 (0Eh: 0, 0Fh: 1)
 //	  ABh write 1xxx_xxxxb     : mode set, port C bit7 = 0
+//
+//	The I2S output takes one mixer sample every 10.6usec (94.38kHz, about
+//	455 clocks), without averaging. A shorter high pulse, such as the key
+//	click in R800 mode, can fall between two samples and be lost. So a high
+//	pulse is kept for at least c_min_high_width clocks (about 11.9usec).
+//	Longer pulses are not changed.
 module ppi_1bit_sound (
 	input			clk,
 	input			reset_n,
@@ -71,7 +77,11 @@ module ppi_1bit_sound (
 	input	[7:0]	bus_wdata,
 	output			sound_out
 );
+	localparam		c_min_high_width = 512;
+
 	reg				ff_sound = 1'b0;
+	reg				ff_sound_d = 1'b0;
+	reg		[8:0]	ff_high_count = 9'd0;
 	wire			w_bus_write = bus_cs & bus_valid & bus_write;
 
 	always @( posedge clk ) begin
@@ -92,6 +102,24 @@ module ppi_1bit_sound (
 		end
 	end
 
+	//	ff_sound itself is high on the rising edge clock, and ff_high_count
+	//	keeps the output high for the remaining c_min_high_width - 1 clocks.
+	always @( posedge clk ) begin
+		if( !reset_n ) begin
+			ff_sound_d		<= 1'b0;
+			ff_high_count	<= 9'd0;
+		end
+		else begin
+			ff_sound_d		<= ff_sound;
+			if( ff_sound && !ff_sound_d ) begin
+				ff_high_count	<= c_min_high_width - 1;
+			end
+			else if( ff_high_count != 9'd0 ) begin
+				ff_high_count	<= ff_high_count - 9'd1;
+			end
+		end
+	end
+
 	assign bus_ready	= 1'b1;
-	assign sound_out	= ff_sound;
+	assign sound_out	= ff_sound | (ff_high_count != 9'd0);
 endmodule

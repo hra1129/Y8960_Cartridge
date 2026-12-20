@@ -243,7 +243,7 @@ Compiling module 'dual_ssg(BUILTIN=0)'("C:\Users\hra\Documents\github\HRA_produc
 Compiling module 'ssg_core(builtin=0)'("C:\Users\hra\Documents\github\HRA_product\Y8960_Cartridge\fpga\Y8960_Cartridge_TangPrimer25K\src\ssg\ssg_core.v":58)
 Compiling module 'ssg_core(core_number=1'b1,read_others=0)'("C:\Users\hra\Documents\github\HRA_product\Y8960_Cartridge\fpga\Y8960_Cartridge_TangPrimer25K\src\ssg\ssg_core.v":58)
 Compiling module 'tr_pcm'("C:\Users\hra\Documents\github\HRA_product\Y8960_Cartridge\fpga\Y8960_Cartridge_TangPrimer25K\src\tr_pcm\tr_pcm.v":52)
-Compiling module 'ppi_1bit_sound'("C:\Users\hra\Documents\github\HRA_product\Y8960_Cartridge\fpga\Y8960_Cartridge_TangPrimer25K\src\ppi_1bit_sound\ppi_1bit_sound.v":63)
+Compiling module 'ppi_1bit_sound'("C:\Users\hra\Documents\github\HRA_product\Y8960_Cartridge\fpga\Y8960_Cartridge_TangPrimer25K\src\ppi_1bit_sound\ppi_1bit_sound.v":69)
 Compiling module 'scc'("C:\Users\hra\Documents\github\HRA_product\Y8960_Cartridge\fpga\Y8960_Cartridge_TangPrimer25K\src\ikascc_patch\scc.v":11)
 Compiling module 'IKASCC'("C:\Users\hra\Documents\github\HRA_product\Y8960_Cartridge\fpga\Y8960_Cartridge_TangPrimer25K\src\ikascc_patch\IKASCC.v":7)
 Compiling module 'IKASCC_vrc_s(RAMCTRL_ASYNC=1)'("C:\Users\hra\Documents\github\HRA_product\Y8960_Cartridge\fpga\Y8960_Cartridge_TangPrimer25K\src\ikascc_patch\IKASCC_vrc_s.v":27)
