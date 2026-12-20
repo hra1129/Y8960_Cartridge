@@ -19,7 +19,7 @@ module tb;
 	for( genvar n = 0; n < 2; n = n + 1 ) begin: g_pcm
 		tr_pcm #( .BUILTIN(n) ) u_dut (
 			.clk(clk), .reset_n(reset_n), .enable(enable),
-			.bus_cs(bus_cs), .bus_address(bus_address), .bus_write(bus_write),
+			.bus_cs(bus_cs), .bus_io(1'b1), .bus_address(bus_address), .bus_write(bus_write),
 			.bus_valid(bus_valid), .bus_ready(ready[n]), .bus_wdata(bus_wdata),
 			.bus_rdata(rdata[n]), .bus_rdata_en(rdata_en[n]),
 			.sound_in(sound_in), .sound_out(sound_out[n])

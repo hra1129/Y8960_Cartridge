@@ -62,14 +62,15 @@ module tb ();
 	localparam	[7:0]	c_opll_io		= 8'h7C;
 	localparam	[7:0]	c_opll_old_io	= 8'h7A;	//	removed 2nd MSX-MUSIC port (must be unmapped now)
 	localparam	[7:0]	c_opl2_io		= 8'hC0;
-	localparam	[7:0]	c_opl2_old_io	= 8'hC2;	//	removed 2nd MSX-AUDIO port (must be unmapped now)
+	localparam	[7:0]	c_opl2_alt_io	= 8'hC2;
 	localparam	[7:0]	c_timer1_io		= 8'hB0;
 	localparam	[7:0]	c_timer2_io		= 8'hB2;
 	localparam	[7:0]	c_opm_io		= 8'h7E;
 	localparam	[7:0]	c_sysctrl_io	= 8'h45;
 	localparam	[7:0]	c_unmapped_io	= 8'h00;
 
-	//	Memory Mapped I/O addresses (7FF0h-7FFFh window, no mirror)
+	//	Memory Mapped I/O addresses (no mirror)
+	localparam	[15:0]	c_pcm_mio		= 16'h7FE0;
 	localparam	[15:0]	c_ssg_mio		= 16'h7FF0;
 	localparam	[15:0]	c_ssg_mio_mirror = 16'h3FF0;	//	mirror removed -> no decode
 	localparam	[15:0]	c_opl2_mio		= 16'h7FF2;
@@ -84,15 +85,16 @@ module tb ();
 	localparam	[15:0]	c_io_en2_even	= 16'h7FFE;		//	volume is handled by msx_slot
 	localparam	[15:0]	c_normal_mem	= 16'h8000;
 
-	//	Chip select bit order: { timer, opll, opl2, ssg, scc, opm, sysctrl }
-	localparam	[6:0]	c_cs_none		= 7'b0000000;
-	localparam	[6:0]	c_cs_timer		= 7'b1000000;
-	localparam	[6:0]	c_cs_opll		= 7'b0100000;
-	localparam	[6:0]	c_cs_opl2		= 7'b0010000;
-	localparam	[6:0]	c_cs_ssg		= 7'b0001000;
-	localparam	[6:0]	c_cs_scc		= 7'b0000100;
-	localparam	[6:0]	c_cs_opm		= 7'b0000010;
-	localparam	[6:0]	c_cs_sysctrl	= 7'b0000001;
+	//	Chip select bit order: { timer, opll, opl2, ssg, scc, opm, sysctrl, pcm }
+	localparam	[7:0]	c_cs_none		= 8'b00000000;
+	localparam	[7:0]	c_cs_timer		= 8'b10000000;
+	localparam	[7:0]	c_cs_opll		= 8'b01000000;
+	localparam	[7:0]	c_cs_opl2		= 8'b00100000;
+	localparam	[7:0]	c_cs_ssg		= 8'b00010000;
+	localparam	[7:0]	c_cs_scc		= 8'b00001000;
+	localparam	[7:0]	c_cs_opm		= 8'b00000100;
+	localparam	[7:0]	c_cs_sysctrl	= 8'b00000010;
+	localparam	[7:0]	c_cs_pcm		= 8'b00000001;
 
 	reg				clk;
 	reg				reset_n;
@@ -117,6 +119,7 @@ module tb ();
 	wire			bus_sysctrl_cs;
 	reg				memory_io_en;
 	wire		[3:0]	led;
+	wire		[7:0]	chip_selects = { bus_timer_cs, bus_opll_cs, bus_opl2_cs, bus_ssg_cs, bus_scc_cs, bus_opm_cs, bus_sysctrl_cs, bus_pcm_cs };
 	integer			error_count;
 
 	// --------------------------------------------------------------------
@@ -209,13 +212,11 @@ module tb ();
 		input	[15:0]	address,
 		input			io,
 		input			write,
-		input	[6:0]	expected_cs
+		input	[7:0]	expected_cs
 	);
-		reg	[6:0]	actual_cs;
 		access( address, io, write, 8'h00 );
-		actual_cs = { bus_timer_cs, bus_opll_cs, bus_opl2_cs, bus_ssg_cs, bus_scc_cs, bus_opm_cs, bus_sysctrl_cs };
-		check( $sformatf( "%s (address=%04h expected_cs=%07b actual_cs=%07b)", name, address, expected_cs, actual_cs ),
-			actual_cs == expected_cs );
+		check( $sformatf( "%s (address=%04h expected_cs=%08b actual_cs=%08b)", name, address, expected_cs, chip_selects ),
+			chip_selects == expected_cs );
 		if( expected_cs == c_cs_none ) begin
 			check( $sformatf( "%s bus_ready == 0", name ), bus_ready == 1'b0 );
 		end
@@ -233,13 +234,11 @@ module tb ();
 		input	[15:0]	address,
 		input			io,
 		input			write,
-		input	[6:0]	expected_cs
+		input	[7:0]	expected_cs
 	);
-		reg	[6:0]	actual_cs;
 		access( address, io, write, 8'h00 );
-		actual_cs = { bus_timer_cs, bus_opll_cs, bus_opl2_cs, bus_ssg_cs, bus_scc_cs, bus_opm_cs, bus_sysctrl_cs };
-		check( $sformatf( "%s (address=%04h expected_cs=%07b actual_cs=%07b)", name, address, expected_cs, actual_cs ),
-			actual_cs == expected_cs );
+		check( $sformatf( "%s (address=%04h expected_cs=%08b actual_cs=%08b)", name, address, expected_cs, chip_selects ),
+			chip_selects == expected_cs );
 		check( $sformatf( "%s bus_ready == 1", name ), bus_ready == 1'b1 );
 		idle();
 	endtask
@@ -262,8 +261,7 @@ module tb ();
 		input	[7:0]	expected
 	);
 		access( c_io_en2_mio, 1'b0, 1'b0, 8'h00 );
-		check( $sformatf( "%s no module cs", name ),
-			{ bus_timer_cs, bus_opll_cs, bus_opl2_cs, bus_ssg_cs, bus_scc_cs, bus_opm_cs, bus_sysctrl_cs } == c_cs_none );
+		check( $sformatf( "%s no module cs", name ), chip_selects == c_cs_none );
 		check( $sformatf( "%s bus_ready == 1", name ), bus_ready == 1'b1 );
 		@( posedge clk );
 		bus_valid	= 1'b0;
@@ -348,7 +346,9 @@ module tb ();
 		check_decode( "sysctrl io",           { 8'h00, c_sysctrl_io },   1'b1, 1'b1, c_cs_sysctrl );
 		check_decode( "unmapped io",          { 8'h00, c_unmapped_io },  1'b1, 1'b1, c_cs_none );
 
-		//	memory_io_en = 0 (RAM Mode = 1 and BANK1 = RAM bank): 7FF0h-7FFFh is plain memory
+		//	memory_io_en = 0 (RAM Mode = 1 and BANK1 = RAM bank): MMIO falls through to memory.
+		check_decode( "7FE0h write with memory_io_en=0", c_pcm_mio, 1'b0, 1'b1, c_cs_scc );
+		check_decode( "7FE1h read with memory_io_en=0", c_pcm_mio + 16'd1, 1'b0, 1'b0, c_cs_scc );
 		check_decode( "7FF6h with memory_io_en=0", c_io_en1_mio, 1'b0, 1'b1, c_cs_scc );
 		check_decode( "7FFFh with memory_io_en=0", c_io_en2_mio, 1'b0, 1'b1, c_cs_scc );
 		check_decode( "7FF0h with memory_io_en=0", 16'h7FF0, 1'b0, 1'b1, c_cs_scc );
@@ -375,7 +375,7 @@ module tb ();
 		check_decode( "opll io odd", { 8'h00, c_opll_io + 8'd1 }, 1'b1, 1'b0, c_cs_opll );
 		check_decode( "opll old io", { 8'h00, c_opll_old_io }, 1'b1, 1'b1, c_cs_none );
 		check_decode( "opl2 io",     { 8'h00, c_opl2_io   }, 1'b1, 1'b1, c_cs_opl2 );
-		check_decode( "opl2 old io", { 8'h00, c_opl2_old_io }, 1'b1, 1'b1, c_cs_none );
+		check_decode( "opl2 alternate io not selected", { 8'h00, c_opl2_alt_io }, 1'b1, 1'b1, c_cs_none );
 		check_decode( "timer1 io",   { 8'h00, c_timer1_io }, 1'b1, 1'b1, c_cs_timer );
 		check_decode( "timer2 io",   { 8'h00, c_timer2_io }, 1'b1, 1'b0, c_cs_timer );
 		check_decode( "opm io",      { 8'h00, c_opm_io    }, 1'b1, 1'b1, c_cs_opm );
@@ -384,8 +384,13 @@ module tb ();
 		check_decode( "unmapped io", { 8'h00, c_unmapped_io},1'b1, 1'b1, c_cs_none );
 
 		// --------------------------------------------------------------------
-		//	Memory mapped I/O decode (memory_io_en=1, write only)
+		//	Memory mapped I/O decode (memory_io_en=1)
 		// --------------------------------------------------------------------
+		check_decode( "7FE0h PCM write", c_pcm_mio, 1'b0, 1'b1, c_cs_pcm );
+		check_decode( "7FE0h PCM read", c_pcm_mio, 1'b0, 1'b0, c_cs_pcm );
+		check_decode( "7FE1h PCM write", c_pcm_mio + 16'd1, 1'b0, 1'b1, c_cs_pcm );
+		check_decode( "7FE1h PCM read", c_pcm_mio + 16'd1, 1'b0, 1'b0, c_cs_pcm );
+		check_decode( "7FE2h write->scc", c_pcm_mio + 16'd2, 1'b0, 1'b1, c_cs_scc );
 		check_decode( "ssg mio",         c_ssg_mio,        1'b0, 1'b1, c_cs_ssg );
 		check_decode( "ssg mio (mirror removed)",c_ssg_mio_mirror, 1'b0, 1'b1, c_cs_scc );
 		check_decode( "opl2 mio",        c_opl2_mio,       1'b0, 1'b1, c_cs_opl2 );
@@ -412,9 +417,17 @@ module tb ();
 		idle();
 
 		write_io_enabler( c_io_en2_mio, 8'b0111_1110 );	//	unused bits are read as 0
-		check_io_en2_read( "7FFFh read (ssg, opm)", 8'b0000_0110 );
+		check_io_en2_read( "7FFFh read (opl2_sel, ssg, opm)", 8'b0001_0110 );
+		check_decode( "C2h disabled by bit0 despite bit4=1", 16'h00C2, 1'b1, 1'b1, c_cs_none );
+		write_io_enabler( c_io_en2_mio, 8'h11 );
+		check_decode( "C2h selected by bit4=1", 16'h12C2, 1'b1, 1'b1, c_cs_opl2 );
+		check_decode( "C3h selected by bit4=1", 16'h34C3, 1'b1, 1'b0, c_cs_opl2 );
+		check_decode( "C0h disconnected by bit4=1", 16'h00C0, 1'b1, 1'b0, c_cs_none );
+		check_decode( "C1h disconnected by bit4=1", 16'h00C1, 1'b1, 1'b1, c_cs_none );
+		check_decode( "OPL2 MMIO unchanged by bit4=1", c_opl2_mio + 16'd1, 1'b0, 1'b1, c_cs_opl2 );
 		write_io_enabler( c_io_en2_mio, 8'b1000_0001 );
 		check_io_en2_read( "7FFFh read (timer, opl2)", 8'b1000_0001 );
+		check_decode( "C1h restored by bit4=0", 16'h00C1, 1'b1, 1'b1, c_cs_opl2 );
 		check_decode( "7FFEh read->scc", 16'h7FFE, 1'b0, 1'b0, c_cs_scc );
 		check_decode( "7FF6h read->scc", c_io_en1_mio, 1'b0, 1'b0, c_cs_scc );
 
@@ -447,7 +460,7 @@ module tb ();
 		// --------------------------------------------------------------------
 		bus_valid	= 1'b0;
 		#1;
-		check( "idle bus (no cs)", { bus_timer_cs, bus_opll_cs, bus_opl2_cs, bus_ssg_cs, bus_scc_cs, bus_opm_cs, bus_sysctrl_cs } == c_cs_none );
+		check( "idle bus (no cs)", chip_selects == c_cs_none );
 		check( "idle bus (bus_ready==0)", bus_ready == 1'b0 );
 
 		repeat( 10 ) @( posedge clk );
@@ -456,7 +469,7 @@ module tb ();
 			$display( "OK   : all tests passed" );
 		end
 		else begin
-			$display( "ERROR: %0d test(s) failed", error_count );
+			$fatal( 1, "%0d test(s) failed", error_count );
 		end
 		$finish;
 	end

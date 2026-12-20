@@ -1529,7 +1529,7 @@
             },
             {
                 "InstFile": "C:/Users/hra/Documents/github/HRA_product/Y8960_Cartridge/fpga/Y8960_Cartridge_TangPrimer25K/src/y8960_cartridge_tangprimer25k.v",
-                "InstLine": 557,
+                "InstLine": 558,
                 "InstName": "u_ppi_1bit_sound",
                 "ModuleFile": "C:/Users/hra/Documents/github/HRA_product/Y8960_Cartridge/fpga/Y8960_Cartridge_TangPrimer25K/src/ppi_1bit_sound/ppi_1bit_sound.v",
                 "ModuleLine": 63,
@@ -1537,7 +1537,7 @@
             },
             {
                 "InstFile": "C:/Users/hra/Documents/github/HRA_product/Y8960_Cartridge/fpga/Y8960_Cartridge_TangPrimer25K/src/y8960_cartridge_tangprimer25k.v",
-                "InstLine": 570,
+                "InstLine": 571,
                 "InstName": "u_scc",
                 "ModuleFile": "C:/Users/hra/Documents/github/HRA_product/Y8960_Cartridge/fpga/Y8960_Cartridge_TangPrimer25K/src/ikascc_patch/scc.v",
                 "ModuleLine": 11,
@@ -1865,7 +1865,7 @@
             },
             {
                 "InstFile": "C:/Users/hra/Documents/github/HRA_product/Y8960_Cartridge/fpga/Y8960_Cartridge_TangPrimer25K/src/y8960_cartridge_tangprimer25k.v",
-                "InstLine": 593,
+                "InstLine": 594,
                 "InstName": "u_system_controller",
                 "ModuleFile": "C:/Users/hra/Documents/github/HRA_product/Y8960_Cartridge/fpga/Y8960_Cartridge_TangPrimer25K/src/system_controller/system_controller.v",
                 "ModuleLine": 58,
@@ -1873,7 +1873,7 @@
             },
             {
                 "InstFile": "C:/Users/hra/Documents/github/HRA_product/Y8960_Cartridge/fpga/Y8960_Cartridge_TangPrimer25K/src/y8960_cartridge_tangprimer25k.v",
-                "InstLine": 653,
+                "InstLine": 654,
                 "InstName": "u_sram_arbiter",
                 "ModuleFile": "C:/Users/hra/Documents/github/HRA_product/Y8960_Cartridge/fpga/Y8960_Cartridge_TangPrimer25K/src/ssram/sram_arbiter.v",
                 "ModuleLine": 7,
@@ -1881,7 +1881,7 @@
             },
             {
                 "InstFile": "C:/Users/hra/Documents/github/HRA_product/Y8960_Cartridge/fpga/Y8960_Cartridge_TangPrimer25K/src/y8960_cartridge_tangprimer25k.v",
-                "InstLine": 682,
+                "InstLine": 683,
                 "InstName": "u_spi_rom",
                 "ModuleFile": "C:/Users/hra/Documents/github/HRA_product/Y8960_Cartridge/fpga/Y8960_Cartridge_TangPrimer25K/src/spi_rom/ip_spi_rom.v",
                 "ModuleLine": 27,
@@ -1889,7 +1889,7 @@
             },
             {
                 "InstFile": "C:/Users/hra/Documents/github/HRA_product/Y8960_Cartridge/fpga/Y8960_Cartridge_TangPrimer25K/src/y8960_cartridge_tangprimer25k.v",
-                "InstLine": 709,
+                "InstLine": 710,
                 "InstName": "u_ssram",
                 "ModuleFile": "C:/Users/hra/Documents/github/HRA_product/Y8960_Cartridge/fpga/Y8960_Cartridge_TangPrimer25K/src/ssram/ssram.v",
                 "ModuleLine": 19,
@@ -1897,7 +1897,7 @@
             },
             {
                 "InstFile": "C:/Users/hra/Documents/github/HRA_product/Y8960_Cartridge/fpga/Y8960_Cartridge_TangPrimer25K/src/y8960_cartridge_tangprimer25k.v",
-                "InstLine": 730,
+                "InstLine": 731,
                 "InstName": "u_mixier",
                 "ModuleFile": "C:/Users/hra/Documents/github/HRA_product/Y8960_Cartridge/fpga/Y8960_Cartridge_TangPrimer25K/src/mixer/mixier.v",
                 "ModuleLine": 58,
@@ -1905,7 +1905,7 @@
             },
             {
                 "InstFile": "C:/Users/hra/Documents/github/HRA_product/Y8960_Cartridge/fpga/Y8960_Cartridge_TangPrimer25K/src/y8960_cartridge_tangprimer25k.v",
-                "InstLine": 756,
+                "InstLine": 757,
                 "InstName": "u_audio_cdc",
                 "ModuleFile": "C:/Users/hra/Documents/github/HRA_product/Y8960_Cartridge/fpga/Y8960_Cartridge_TangPrimer25K/src/i2s_audio/audio_cdc.v",
                 "ModuleLine": 5,
@@ -1913,7 +1913,7 @@
             },
             {
                 "InstFile": "C:/Users/hra/Documents/github/HRA_product/Y8960_Cartridge/fpga/Y8960_Cartridge_TangPrimer25K/src/y8960_cartridge_tangprimer25k.v",
-                "InstLine": 769,
+                "InstLine": 770,
                 "InstName": "u_i2s",
                 "ModuleFile": "C:/Users/hra/Documents/github/HRA_product/Y8960_Cartridge/fpga/Y8960_Cartridge_TangPrimer25K/src/i2s_audio/i2s_audio.v",
                 "ModuleLine": 58,

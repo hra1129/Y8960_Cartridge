@@ -56,7 +56,8 @@ module tr_pcm #(
 	input			reset_n,
 	input			enable,				//	21.47727MHz clock enable
 	input			bus_cs,
-	input			bus_address,		//	0:A4h, 1:A5h
+	input			bus_io,				//	1: I/O port, 0: memory mapped I/O
+	input			bus_address,		//	0: A4h/7FE0h, 1: A5h/7FE1h
 	input			bus_write,
 	input			bus_valid,
 	output			bus_ready,
@@ -247,37 +248,29 @@ module tr_pcm #(
 	//--------------------------------------------------------------
 	// PCM register read
 	//--------------------------------------------------------------
-	generate
-		if( BUILTIN ) begin: g_builtin
-			wire w_comp = (w_active_buffer > ff_sample_hold) ? 1'b0 : 1'b1;
-			reg [7:0] ff_rdata = 8'hFF;
-			reg ff_rdata_en = 1'b0;
+	wire w_comp = (w_active_buffer > ff_sample_hold) ? 1'b0 : 1'b1;
+	reg [7:0] ff_rdata = 8'hFF;
+	reg ff_rdata_en = 1'b0;
 
-			always @( posedge clk ) begin
-				if( !reset_n ) begin
-					ff_rdata <= 8'hFF;
-					ff_rdata_en <= 1'b0;
-				end
-				else if( bus_cs && bus_valid && !bus_write ) begin
-					ff_rdata <= bus_address ?
-						{ w_comp, 2'd0, ff_smpl, ff_sel, ff_filt, ff_mute_off, ff_adda } :
-						{ 6'd0, ff_counter };
-					ff_rdata_en <= 1'b1;
-				end
-				else begin
-					ff_rdata <= 8'hFF;
-					ff_rdata_en <= 1'b0;
-				end
-			end
+	always @( posedge clk ) begin
+		if( !reset_n ) begin
+			ff_rdata <= 8'hFF;
+			ff_rdata_en <= 1'b0;
+		end
+		else if( bus_cs && bus_valid && !bus_write && (BUILTIN || !bus_io) ) begin
+			ff_rdata <= bus_address ?
+				{ w_comp, 2'd0, ff_smpl, ff_sel, ff_filt, ff_mute_off, ff_adda } :
+				{ 6'd0, ff_counter };
+			ff_rdata_en <= 1'b1;
+		end
+		else begin
+			ff_rdata <= 8'hFF;
+			ff_rdata_en <= 1'b0;
+		end
+	end
 
-			assign bus_rdata = ff_rdata;
-			assign bus_rdata_en = ff_rdata_en;
-		end
-		else begin: g_cartridge
-			assign bus_rdata = 8'hFF;
-			assign bus_rdata_en = 1'b0;
-		end
-	endgenerate
+	assign bus_rdata = ff_rdata;
+	assign bus_rdata_en = ff_rdata_en;
 
 	//--------------------------------------------------------------
 	// PCM data output

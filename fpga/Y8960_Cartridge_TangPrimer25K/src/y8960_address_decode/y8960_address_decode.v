@@ -102,12 +102,13 @@ module y8960_address_decode(
 	localparam		c_ssg1_io				= 8'hA0;	//	SSG      : A0h-A1h
 	localparam		c_ssg2_io				= 8'hA2;	//	SSG      : A2h-A3h
 	localparam		c_opll_io				= 8'h7C;	//	MSX-MUSIC: 7Ch-7Dh
-	localparam		c_opl2_io				= 8'hC0;	//	MSX-AUDIO: C0h-C1h
+	localparam		c_opl2_io				= 8'hC0;	//	MSX-AUDIO: C0h-C1h or C2h-C3h
 	localparam		c_opm_io				= 8'h7E;	//	OPM      : 7Eh-7Fh
 	localparam		c_pcm_io				= 8'hA4;	//	turboR PCM: A4h-A5h
 	localparam		c_ppi_io				= 8'hAA;	//	PPI port C/control: AAh-ABh (write only)
 	localparam		c_sysctrl_io			= 4'h4;		//	SYSCTRL  : 40h-4Fh
 	//	Memory mapped I/O is connected only while memory_io_en = 1.
+	localparam	[15:0]	c_pcm_mio			= 16'h7FE0;	//	turboR PCM  : 7FE0h-7FE1h
 	localparam		c_ssg_mio				= 5'h10;	//	SSG         : 7FF0h-7FF1h
 	localparam		c_opl2_mio				= 5'h12;	//	MSX-AUDIO   : 7FF2h-7FF3h
 	localparam		c_opll_mio				= 5'h14;	//	MSX-MUSIC   : 7FF4h-7FF5h
@@ -119,6 +120,7 @@ module y8960_address_decode(
 	reg 			ff_timer_io_en		= 1'b0;
 	reg 			ff_opll_io_en		= 1'b0;
 	reg 			ff_opl2_io_en		= 1'b0;
+	reg 			ff_opl2_sel			= 1'b0;
 	reg 			ff_ssg_io_en		= 1'b0;
 	reg 			ff_opm_io_en		= 1'b0;
 
@@ -130,7 +132,7 @@ module y8960_address_decode(
 	wire			w_io_access			= bus_valid & bus_io;
 	wire			w_io_ssg_match		= (bus_address[7:1] == c_ssg1_io[7:1]) | (bus_address[7:1] == c_ssg2_io[7:1]);
 	wire			w_io_opll_match		= (bus_address[7:1] == c_opll_io[7:1]);
-	wire			w_io_opl2_match		= (bus_address[7:1] == c_opl2_io[7:1]);
+	wire			w_io_opl2_match		= (bus_address[7:1] == { c_opl2_io[7:2], ff_opl2_sel });
 	wire			w_io_timer_match		= (bus_address[7:1] == c_timer1_io[7:1]) | (bus_address[7:1] == c_timer2_io[7:1]);
 	wire			w_io_opm_match		= (bus_address[7:1] == c_opm_io[7:1]);
 	wire			w_io_pcm_match		= (bus_address[7:1] == c_pcm_io[7:1]);
@@ -145,19 +147,20 @@ module y8960_address_decode(
 	wire			w_bus_opl2_cs_io	= w_io_access & w_io_opl2_match & ff_opl2_io_en;
 	wire			w_bus_timer_cs		= w_io_access & w_io_timer_match & ff_timer_io_en;
 	wire			w_bus_opm_cs_io		= w_io_access & w_io_opm_match & ff_opm_io_en;
-	wire			w_bus_pcm_cs		= w_io_access & w_io_pcm_match;
+	wire			w_bus_pcm_cs_io		= w_io_access & w_io_pcm_match;
 	//	The main unit PPI answers reads, so reads are never selected here.
 	wire			w_bus_ppi_cs		= w_io_access & w_io_ppi_match & bus_write;
 	wire			w_bus_sysctrl_cs	= w_io_access & w_io_sysctrl_match;
 
 	// --------------------------------------------------------------------
-	//	Memory mapped I/O address decode (7FF0h-7FFFh window, write only
-	//	except 7FFFh which is also readable)
+	//	Memory mapped I/O: 7FE0h-7FE1h (PCM, read/write) and 7FF0h-7FFFh
+	//	(write only except 7FFFh)
 	// --------------------------------------------------------------------
 	wire			w_mem_access		= bus_valid & ~bus_io;
 	wire			w_mio_window		= memory_io_en & bus_write & (bus_address[15:4] == 12'h7FF);
 	wire			w_mio_active		= w_mem_access & w_mio_window;
 	wire			w_mio_io_en2_rd_cs	= w_mem_access & memory_io_en & ~bus_write & (bus_address == 16'h7FFF);
+	wire			w_bus_pcm_cs_mio	= w_mem_access & memory_io_en & (bus_address[15:1] == c_pcm_mio[15:1]);
 
 	wire			w_mio_ssg_match		= (bus_address[4:1] == c_ssg_mio[4:1]);
 	wire			w_mio_opll_match	= (bus_address[4:1] == c_opll_mio[4:1]);
@@ -177,14 +180,15 @@ module y8960_address_decode(
 	wire			w_mio_unused_cs		= w_mio_active & ~w_mio_known_match;
 	wire			w_bus_io_en_cs		= w_mio_io_en1_cs | w_mio_io_en2_cs;
 
-	//	Plain memory access (no mio window hit, or read, or io_en=0) always selects SCC
-	wire			w_mem_plain			= w_mem_access & ~w_mio_window & ~w_mio_io_en2_rd_cs;
+	//	Memory accesses not claimed by MMIO select SCC.
+	wire			w_mem_plain			= w_mem_access & ~w_mio_window & ~w_mio_io_en2_rd_cs & ~w_bus_pcm_cs_mio;
 
 	wire			w_bus_ssg_cs		= w_bus_ssg_cs_io | w_bus_ssg_cs_mio;
 	wire			w_bus_opll_cs		= w_bus_opll_cs_io | w_bus_opll_cs_mio;
 	wire			w_bus_opl2_cs		= w_bus_opl2_cs_io | w_bus_opl2_cs_mio;
 	wire			w_bus_scc_cs		= w_mem_plain;
 	wire			w_bus_opm_cs		= w_bus_opm_cs_io | w_bus_opm_cs_mio;
+	wire			w_bus_pcm_cs		= w_bus_pcm_cs_io | w_bus_pcm_cs_mio;
 
 	assign bus_timer_cs		= w_bus_timer_cs;
 	assign bus_opll_cs		= w_bus_opll_cs;
@@ -217,6 +221,7 @@ module y8960_address_decode(
 			ff_timer_io_en		<= 1'b0;
 			ff_opll_io_en		<= 1'b0;
 			ff_opl2_io_en		<= 1'b0;
+			ff_opl2_sel			<= 1'b0;
 			ff_ssg_io_en		<= 1'b0;
 			ff_opm_io_en		<= 1'b0;
 		end
@@ -229,12 +234,13 @@ module y8960_address_decode(
 			ff_opl2_io_en		<= bus_wdata[0];
 			ff_ssg_io_en		<= bus_wdata[1];
 			ff_opm_io_en		<= bus_wdata[2];
+			ff_opl2_sel			<= bus_wdata[4];
 			ff_timer_io_en		<= bus_wdata[7];
 		end
 	end
 
 	// --------------------------------------------------------------------
-	//	7FFFh read: { TIMER, 0000, OPM, SSG, OPL2 }
+	//	7FFFh read: { TIMER, 00, OPL2_SEL, 0, OPM, SSG, OPL2 }
 	// --------------------------------------------------------------------
 	reg		[7:0]	ff_rdata = 8'hFF;
 	reg				ff_rdata_en = 1'b0;
@@ -245,7 +251,7 @@ module y8960_address_decode(
 			ff_rdata_en	<= 1'b0;
 		end
 		else if( w_mio_io_en2_rd_cs ) begin
-			ff_rdata	<= { ff_timer_io_en, 4'b0000, ff_opm_io_en, ff_ssg_io_en, ff_opl2_io_en };
+			ff_rdata	<= { ff_timer_io_en, 2'b00, ff_opl2_sel, 1'b0, ff_opm_io_en, ff_ssg_io_en, ff_opl2_io_en };
 			ff_rdata_en	<= 1'b1;
 		end
 		else begin

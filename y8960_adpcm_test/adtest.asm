@@ -525,13 +525,16 @@ try_slot:
 			ld		hl, 0x7FFF
 			call	RDSLT
 			ld		[saved_en2], a
-			; bit6-3 of 7FFFh always read 0, and bit0/bit2 hold the written value.
+			bit		4, a				; This program uses C0h/C1h; leave C2h/C3h selected.
+			scf
+			ret		nz
+			; Reserved bits 6, 5 and 3 of 7FFFh read 0.
 			; Neither ROM nor RAM behaves like this, and the result does not
 			; depend on the state left by a previous run.
-			ld		e, 0x78
+			ld		e, 0x68
 			call	write_read_en2
 			jr		nz, restore_fail
-			ld		e, 0x78 | 0x01
+			ld		e, 0x68 | 0x01
 			call	write_read_en2
 			cp		a, 0x01
 			jr		nz, restore_fail

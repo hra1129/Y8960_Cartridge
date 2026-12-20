@@ -21,7 +21,7 @@
 //	in the Software.
 // -----------------------------------------------------------------------------
 //	Description:
-//		MSX slot -> OPL2/ADPCM (C0h/C1h) -> SRAM arbiter -> ssram -> SerialSRAM model
+//		MSX slot -> OPL2/ADPCM (C0h/C1h or C2h/C3h) -> SRAM arbiter -> ssram -> SerialSRAM model
 //		Loads N bytes in the ADPCM memory write mode (as CANCAN does), then
 //		checks the SRAM contents, the CS hold time (TCSH) of every write, and
 //		reads them back twice in the memory read mode.
@@ -331,14 +331,35 @@ module tb #(
 		join
 	endtask
 
+	task mem_access(
+		input [15:0] address, input bit write, input [7:0] wdata, output [7:0] rdata
+	);
+		slot_a = address;
+		ff_slot_data = wdata;
+		slot_sltsl_n = 1'b0;
+		slot_mereq_n = 1'b0;
+		#(cpu_clk_base/2);
+		slot_wr_n = !write;
+		slot_rd_n = write;
+		#(2 * cpu_clk_base);
+		rdata = slot_d;
+		slot_rd_n = 1'b1;
+		slot_wr_n = 1'b1;
+		slot_mereq_n = 1'b1;
+		slot_sltsl_n = 1'b1;
+		#(cpu_clk_base/2);
+	endtask
+
 	localparam int N = 200;
+	localparam [15:0] c_opl_addr = BUILTIN ? 16'h00C2 : 16'h00C0;
+	localparam [15:0] c_opl_data = c_opl_addr + 16'd1;
 	function automatic [7:0] pat( input int k );
 		pat = (k * 37 + 5) ^ (k >> 3);
 	endfunction
 
 	task opl_w( input [7:0] r, input [7:0] v );
-		write_io( 16'h00C0, r );
-		write_io( 16'h00C1, v );
+		write_io( c_opl_addr, r );
+		write_io( c_opl_data, v );
 	endtask
 
 	task wait_bufrdy;
@@ -346,7 +367,7 @@ module tb #(
 		int t;
 		t = 0;
 		do begin
-			read_io( 16'h00C0, st );
+			read_io( c_opl_addr, st );
 			t++;
 			if( t > 1000 ) $fatal( 1, "BUF_RDY timeout (status=%02X)", st );
 		end while( !st[3] );
@@ -380,8 +401,15 @@ module tb #(
 			read_io( 16'h00A4, data );
 			if( data !== 8'hZZ ) $fatal(1, "Cartridge PCM A4h must leave slot bus Hi-Z");
 		end
-		write_io( 16'h00A5, 8'd0 );
-		if( u_dut.w_pcm_sound_out !== 8'sd0 ) $fatal(1, "PCM mute integration");
+		mem_access( 16'h7FE1, 1'b1, 8'h03, data );
+		mem_access( 16'h7FE0, 1'b1, 8'd255, data );
+		if( u_dut.w_pcm_sound_out !== -8'sd128 ) $fatal(1, "PCM MMIO write/playback integration");
+		mem_access( 16'h7FE1, 1'b0, 8'd0, data );
+		if( data[6:0] !== 7'h03 ) $fatal(1, "PCM MMIO control readback: %02h", data);
+		mem_access( 16'h7FE0, 1'b0, 8'd0, data );
+		if( data[7:2] !== 6'd0 ) $fatal(1, "PCM MMIO counter readback: %02h", data);
+		mem_access( 16'h7FE1, 1'b1, 8'd0, data );
+		if( u_dut.w_pcm_sound_out !== 8'sd0 ) $fatal(1, "PCM MMIO mute integration");
 		$display( "[RESULT] PCM slot integration (BUILTIN=%0d): PASS", BUILTIN );
 		write_io( 16'h00AA, 8'h80 );
 		if( u_dut.w_1bit_sound_out !== 1'b1 ) $fatal(1, "1bit sound AAh write integration");
@@ -397,7 +425,9 @@ module tb #(
 		write_io( 16'h00AA, 8'h00 );
 		if( u_dut.w_1bit_sound_out !== 1'b0 ) $fatal(1, "1bit sound AAh clear integration");
 		$display( "[RESULT] 1bit sound slot integration (BUILTIN=%0d): PASS", BUILTIN );
-		force u_dut.u_y8960_address_decode.ff_opl2_io_en = 1'b1;
+		mem_access( 16'h7FFF, 1'b1, BUILTIN ? 8'h11 : 8'h01, data );
+		mem_access( 16'h7FFF, 1'b0, 8'd0, data );
+		if( data !== (BUILTIN ? 8'h11 : 8'h01) ) $fatal(1, "I/O Enabler2 selector readback: %02h", data);
 
 		opl_w( 8'h07, 8'h01 );
 		opl_w( 8'h08, 8'h00 );
@@ -411,10 +441,10 @@ module tb #(
 		opl_w( 8'h07, 8'h60 );
 		opl_w( 8'h04, 8'h80 );
 		opl_w( 8'h04, 8'h00 );
-		write_io( 16'h00C0, 8'h0F );
+		write_io( c_opl_addr, 8'h0F );
 		for( int k = 0; k < N; k++ ) begin
 			wait_bufrdy();
-			write_io( 16'h00C1, pat( k ) );
+			write_io( c_opl_data, pat( k ) );
 		end
 		opl_w( 8'h07, 8'h01 );
 		opl_w( 8'h04, 8'h80 );
@@ -436,13 +466,13 @@ module tb #(
 			opl_w( 8'h07, 8'h20 );
 			opl_w( 8'h04, 8'h80 );
 			opl_w( 8'h04, 8'h00 );
-			write_io( 16'h00C0, 8'h0F );
-			wait_bufrdy(); read_io( 16'h00C1, data );
-			wait_bufrdy(); read_io( 16'h00C1, data );
+			write_io( c_opl_addr, 8'h0F );
+			wait_bufrdy(); read_io( c_opl_data, data );
+			wait_bufrdy(); read_io( c_opl_data, data );
 			errs = 0;
 			for( int k = 0; k < N; k++ ) begin
 				wait_bufrdy();
-				read_io( 16'h00C1, data );
+				read_io( c_opl_data, data );
 				if( data !== pat( k ) ) begin
 					if( errs < 10 ) $display( "[RD%0d] %0d: %02X expected %02X", pass, k, data, pat( k ) );
 					errs++;

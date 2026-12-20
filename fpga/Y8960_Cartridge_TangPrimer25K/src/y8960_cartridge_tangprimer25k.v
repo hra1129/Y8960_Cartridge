@@ -364,7 +364,7 @@ module y8960cartridge_tangprimer25k #(
 		.master_volume			( w_master_volume			)
 	);
 
-	//	Memory mapped I/O (7FF0h-7FFFh) is visible when RAM Mode = 0, or when
+	//	Memory mapped I/O (7FE0h-7FE1h, 7FF0h-7FFFh) is visible when RAM Mode = 0, or when
 	//	BANK1 selects a ROM bank (#0-#15, including the #32-#47 mirror).
 	//	w_scc_ma = { RAM Mode, BANK#[4:0] } of the bank selected by the current address.
 	assign w_mixer_reg_en = ~w_scc_ma[5] | ~w_scc_ma[4];
@@ -539,6 +539,7 @@ module y8960cartridge_tangprimer25k #(
 		.reset_n				( w_reset_n					),
 		.enable					( ff_pcm_enable				),
 		.bus_cs					( w_bus_pcm_cs				),
+		.bus_io					( w_bus_io					),
 		.bus_address			( w_bus_address[0]			),
 		.bus_write				( w_bus_write				),
 		.bus_valid				( w_bus_valid				),
