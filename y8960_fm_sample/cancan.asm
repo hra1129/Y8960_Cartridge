@@ -26,10 +26,13 @@ _TERM0			:= 0x00
 _CONOUT			:= 0x02
 RDSLT			:= 0x000C
 WRSLT			:= 0x0014
+CALSLT			:= 0x001C
 ENASLT			:= 0x0024
 RAMAD1			:= 0xF342		; MSX-DOS: RAM slot of page 1
 RAMAD2			:= 0xF343		; MSX-DOS: RAM slot of page 2
 MSXVER_FREQ		:= 0x002B		; MAIN-ROM: bit7 = 1 for 50Hz
+MSXVER			:= 0x002D		; MAIN-ROM: 3 = MSX turboR
+GETCPU			:= 0x0183		; MAIN-ROM (turboR): A = 0: Z80, 1/2: R800
 EXPTBL			:= 0xFCC1
 
 VDP_STATUS		:= 0x99			; S#0 bit7: VSYNC flag (R#15 = 0)
@@ -59,6 +62,11 @@ OPL_ADDR		:= 0xC0
 OPL_DATA		:= 0xC1
 OPL_PAN			:= 0xF6			; F6h-FEh: PAN of ch1-9 (Y8960 extension)
 OPL_KEYON		:= 0x20
+; OPL2 applies a register write only when its slot comes around, so data
+; writes must be 23us or more apart. wait_small loop counts: Z80 (13 cycles
+; at 3.58MHz) about 58us, R800 (2 cycles or more at 7.16MHz) 26us or more.
+OPL_WAIT_Z80	:= 16
+OPL_WAIT_R800	:= 96
 
 ADPCM_CONTROL2	:= 0x04			; flag masks / IRQ reset
 ADPCM_CONTROL1	:= 0x07			; START/REC/MEMD/REPEAT/SPOFF/RESET
@@ -174,7 +182,7 @@ entry_point::
 			jp		c, puts_and_exit
 
 			call	check_pal
-			call	bios_ram_mode_off
+			call	check_cpu
 
 			ld		de, loading_message
 			call	puts
@@ -351,6 +359,7 @@ try_slot:
 			cp		a, 'B'
 			scf
 			ret		nz
+			call	bios_ram_mode_off		; Expose 7FFFh before reading Enabler2.
 			ld		a, [cur_slot]
 			ld		hl, 0x7FFF
 			call	RDSLT
@@ -407,10 +416,9 @@ write_read_en2:
 ; -----------------------------------------------------------------------------
 ; bios_ram_mode_off: if the Y8960 BIOS ("MSSE8960" at 4010h) is found in
 ;   cur_slot, writes RAM Mode=0 (4FFBh=00h) once.
-;   Temporary workaround: the current BIOS starts DOS with RAM Mode=1, where
-;   9000h (BANK2 of the standard SCC) is ignored. The BIOS sets RAM Mode=1
-;   by itself before it changes the banks, and the SRAM address does not
-;   depend on RAM Mode, so the visible banks are not changed.
+;   The BIOS can leave RAM Mode=1 at DOS startup. A RAM bank in BANK1 then
+;   hides Enabler2 at 7FFFh, and 9000h (standard SCC bank select) is ignored.
+;   The BIOS re-enables RAM Mode before changing banks.
 ; -----------------------------------------------------------------------------
 			scope	bios_ram_mode_off
 bios_ram_mode_off::
@@ -456,6 +464,28 @@ check_pal::
 			endscope
 
 ; -----------------------------------------------------------------------------
+; check_cpu: sets the OPL2 wait for the R800 on an MSX turboR
+; -----------------------------------------------------------------------------
+			scope	check_cpu
+check_cpu::
+			ld		a, [EXPTBL]
+			ld		hl, MSXVER
+			call	RDSLT
+			ei
+			cp		a, 3
+			ret		c
+			ld		iy, [EXPTBL - 1]
+			ld		ix, GETCPU
+			call	CALSLT
+			ei
+			or		a, a
+			ret		z
+			ld		a, OPL_WAIT_R800
+			ld		[opl_wait], a
+			ret
+			endscope
+
+; -----------------------------------------------------------------------------
 ; opl_write: B = register, C = data (OPL2 needs a wait after each access)
 ;   preserves BC, DE, HL
 ; -----------------------------------------------------------------------------
@@ -471,11 +501,14 @@ opl_write::
 
 			scope	wait_small
 wait_small::
+			push	af
 			push	bc
-			ld		b, 16
+			ld		a, [opl_wait]
+			ld		b, a
 ws_loop:
 			djnz	ws_loop
 			pop		bc
+			pop		af
 			ret
 			endscope
 
@@ -1735,6 +1768,8 @@ saved_sc_devsel:
 			db		0
 pal_flag:
 			db		0
+opl_wait:
+			db		OPL_WAIT_Z80
 adpcm_ok:
 			db		0
 tempo:

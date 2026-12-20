@@ -35,7 +35,11 @@ _SETDTA			:= 0x1A
 _RDBLK			:= 0x27
 RDSLT			:= 0x000C
 WRSLT			:= 0x0014
+CALSLT			:= 0x001C
+MSXVER			:= 0x002D		; MAIN-ROM: 3 = MSX turboR
+GETCPU			:= 0x0183		; MAIN-ROM (turboR): A = 0: Z80, 1/2: R800
 EXPTBL			:= 0xFCC1
+SCC_MODE		:= 0x4FFB		; bit0: RAM Mode
 
 PPI_KEY_DATA	:= 0xA9			; keyboard matrix column input
 PPI_PORT_C		:= 0xAA			; bit3-0: keyboard row select
@@ -59,6 +63,11 @@ SC_DEVICE_ACK	:= 0xFD			; ~SC_DEVICE_ID
 ; -----------------------------------------------------------------------------
 OPL_ADDR		:= 0xC0
 OPL_DATA		:= 0xC1
+; OPL2 applies a register write only when its slot comes around, so data
+; writes must be 23us or more apart. wait_small loop counts: Z80 (13 cycles
+; at 3.58MHz) about 58us, R800 (2 cycles or more at 7.16MHz) 26us or more.
+OPL_WAIT_Z80	:= 16
+OPL_WAIT_R800	:= 96
 
 REG_CONTROL2	:= 0x04			; flag masks / IRQ reset
 REG_CONTROL1	:= 0x07			; START/REC/MEMD/REPEAT/SPOFF/RESET
@@ -97,6 +106,8 @@ entry_point::
 			call	find_and_enable
 			ld		de, slot_error_message
 			jp		c, puts_and_exit
+
+			call	check_cpu
 
 			call	load_file
 			jp		c, puts_and_exit	; DE = error message
@@ -512,6 +523,7 @@ try_slot:
 			cp		a, 'B'
 			scf
 			ret		nz
+			call	bios_ram_mode_off		; Expose 7FFFh before reading Enabler2.
 			ld		a, [cur_slot]
 			ld		hl, 0x7FFF
 			call	RDSLT
@@ -580,11 +592,72 @@ write_reg::
 
 			scope	wait_small
 wait_small::
+			push	af
 			push	bc
-			ld		b, 16
+			ld		a, [opl_wait]
+			ld		b, a
 ws_loop:
 			djnz	ws_loop
 			pop		bc
+			pop		af
+			ret
+			endscope
+
+; -----------------------------------------------------------------------------
+; bios_ram_mode_off (same as CANCAN): if the Y8960 BIOS ("MSSE8960" at 4010h)
+;   is found in cur_slot, writes RAM Mode=0 (4FFBh=00h) once.
+;   The BIOS can leave RAM Mode=1 at DOS startup. A RAM bank in BANK1 then
+;   hides Enabler2 at 7FFFh. The BIOS re-enables RAM Mode before changing banks.
+; -----------------------------------------------------------------------------
+			scope	bios_ram_mode_off
+bios_ram_mode_off::
+			ld		hl, 0x4010
+			ld		de, bios_signature
+			ld		b, 8
+sig_loop:
+			push	bc
+			push	de
+			ld		a, [cur_slot]
+			call	RDSLT
+			pop		de
+			pop		bc
+			ex		de, hl
+			cp		a, [hl]
+			ex		de, hl
+			ret		nz
+			inc		hl
+			inc		de
+			djnz	sig_loop
+			ld		a, [cur_slot]
+			ld		hl, SCC_MODE
+			ld		e, 0x00
+			call	WRSLT
+			ei
+			ret
+			endscope
+
+bios_signature:
+			ds		"MSSE8960"
+
+; -----------------------------------------------------------------------------
+; check_cpu: sets the OPL2 wait for the R800 on an MSX turboR
+; -----------------------------------------------------------------------------
+			scope	check_cpu
+check_cpu::
+			ld		a, [EXPTBL]
+			ld		hl, MSXVER
+			call	RDSLT
+			ei
+			cp		a, 3
+			ret		c
+			ld		iy, [EXPTBL - 1]
+			ld		ix, GETCPU
+			call	CALSLT
+			ei
+			or		a, a
+			ret		z
+			ld		a, OPL_WAIT_R800
+			ld		[opl_wait], a
 			ret
 			endscope
 
@@ -859,6 +932,8 @@ stopped_message:
 ; -----------------------------------------------------------------------------
 cur_slot:
 			db		0
+opl_wait:
+			db		OPL_WAIT_Z80
 saved_en2:
 			db		0
 en2_changed:

@@ -28,6 +28,9 @@ _TERM0			:= 0x00
 _CONOUT			:= 0x02
 RDSLT			:= 0x000C
 WRSLT			:= 0x0014
+CALSLT			:= 0x001C
+MSXVER			:= 0x002D		; MAIN-ROM: 3 = MSX turboR
+GETCPU			:= 0x0183		; MAIN-ROM (turboR): A = 0: Z80, 1/2: R800
 ENASLT			:= 0x0024
 RAMAD1			:= 0xF342		; MSX-DOS: RAM slot of page 1
 EXPTBL			:= 0xFCC1
@@ -54,6 +57,11 @@ EN2_OPM			:= 0x04
 
 OPL_ADDR		:= 0xC0			; I/O (slot detection and ADPCM verify only)
 OPL_DATA		:= 0xC1
+; OPL2 applies a register write only when its slot comes around, so data
+; writes must be 23us or more apart. wait_small loop counts: Z80 (13 cycles
+; at 3.58MHz) about 58us, R800 (2 cycles or more at 7.16MHz) 26us or more.
+OPL_WAIT_Z80	:= 16
+OPL_WAIT_R800	:= 96
 ST_BUFRDY		:= 0x08
 
 ; -----------------------------------------------------------------------------
@@ -100,7 +108,7 @@ entry_point::
 			ld		de, slot_error_message
 			jp		c, puts_and_exit
 
-			call	bios_ram_mode_off
+			call	check_cpu
 
 			di
 			call	map_cartridge
@@ -302,6 +310,7 @@ try_slot:
 			cp		a, 'B'
 			scf
 			ret		nz
+			call	bios_ram_mode_off		; Expose 7FFFh before reading Enabler2.
 			ld		a, [cur_slot]
 			ld		hl, 0x7FFF
 			call	RDSLT
@@ -358,8 +367,8 @@ write_read_en2:
 ; -----------------------------------------------------------------------------
 ; bios_ram_mode_off (same as CANCAN): if the Y8960 BIOS ("MSSE8960" at 4010h)
 ;   is found in cur_slot, writes RAM Mode=0 (4FFBh=00h) once.
-;   The MMIO (7FF0h-7FFFh) is available only with RAM Mode=0 or a ROM bank
-;   in BANK1.
+;   The BIOS can leave RAM Mode=1 at DOS startup. A RAM bank in BANK1 then
+;   hides Enabler2 at 7FFFh and the MMIO (7FF0h-7FFEh).
 ; -----------------------------------------------------------------------------
 			scope	bios_ram_mode_off
 bios_ram_mode_off::
@@ -473,11 +482,36 @@ opl_write::
 
 			scope	wait_small
 wait_small::
+			push	af
 			push	bc
-			ld		b, 16
+			ld		a, [opl_wait]
+			ld		b, a
 loop:
 			djnz	loop
 			pop		bc
+			pop		af
+			ret
+			endscope
+
+; -----------------------------------------------------------------------------
+; check_cpu: sets the OPL2 wait for the R800 on an MSX turboR
+; -----------------------------------------------------------------------------
+			scope	check_cpu
+check_cpu::
+			ld		a, [EXPTBL]
+			ld		hl, MSXVER
+			call	RDSLT
+			ei
+			cp		a, 3
+			ret		c
+			ld		iy, [EXPTBL - 1]
+			ld		ix, GETCPU
+			call	CALSLT
+			ei
+			or		a, a
+			ret		z
+			ld		a, OPL_WAIT_R800
+			ld		[opl_wait], a
 			ret
 			endscope
 
@@ -1266,6 +1300,8 @@ saved_sp:
 			dw		0
 cur_slot:
 			db		0
+opl_wait:
+			db		OPL_WAIT_Z80
 saved_en2:
 			db		0
 en2_changed:
