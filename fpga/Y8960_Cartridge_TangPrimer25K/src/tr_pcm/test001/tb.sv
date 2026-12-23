@@ -12,6 +12,7 @@ module tb;
 	wire [1:0] rdata_en;
 	wire [1:0] ready;
 	wire signed [7:0] sound_out [0:1];
+	wire [1:0] mute_off;
 	integer error_count = 0;
 	integer i;
 
@@ -22,7 +23,7 @@ module tb;
 			.bus_cs(bus_cs), .bus_io(1'b1), .bus_address(bus_address), .bus_write(bus_write),
 			.bus_valid(bus_valid), .bus_ready(ready[n]), .bus_wdata(bus_wdata),
 			.bus_rdata(rdata[n]), .bus_rdata_en(rdata_en[n]),
-			.sound_in(sound_in), .sound_out(sound_out[n])
+			.sound_in(sound_in), .sound_out(sound_out[n]), .mute_off(mute_off[n])
 		);
 	end
 
@@ -73,29 +74,30 @@ module tb;
 
 	initial begin
 		repeat(2) @( negedge clk );
-		check("Reset muted", sound_out[0] === 8'sd0 && ready === 2'b11);
+		check("Reset muted", sound_out[0] === 8'sd0 && mute_off === 2'b00 && ready === 2'b11);
 		reset_n = 1'b1;
 		read_port(1'b0, 8'd0);
 		read_port(1'b1, 8'd0);
 
 		// Bus writes must work even when the audio clock enable is low.
-		write_port(1'b1, 8'h03);
+		write_port(1'b1, 8'h02);
+		check("Mute off output", mute_off === 2'b11);
 		write_port(1'b0, 8'd0);
 		check("Audio waits for enable", sound_out[0] === 8'sd0);
 		@( negedge clk ); enable = 1'b1;
 		@( negedge clk ); enable = 1'b0;
 		check("Single buffer positive full scale", sound_out[0] === 8'sd127);
-		read_port(1'b1, 8'h83);
+		read_port(1'b1, 8'h82);
 		write_port(1'b0, 8'd255);
 		@( negedge clk ); enable = 1'b1;
 		@( negedge clk ); enable = 1'b0;
 		check("Single buffer negative full scale", sound_out[0] === -8'sd128);
-		write_port(1'b1, 8'h01);
-		check("Mute", sound_out[0] === 8'sd0);
+		write_port(1'b1, 8'h00);
+		check("Mute", sound_out[0] === 8'sd0 && mute_off === 2'b00);
 
 		@( negedge clk ); reset_n = 1'b0;
 		@( negedge clk ); reset_n = 1'b1;
-		write_port(1'b1, 8'h02);
+		write_port(1'b1, 8'h03);
 		write_port(1'b0, 8'd0);
 		for( i = 0; i < 1363; i = i + 1 ) begin
 			@( negedge clk ); enable = 1'b1;
@@ -110,6 +112,16 @@ module tb;
 		@( negedge clk ); enable = 1'b1;
 		@( negedge clk ); enable = 1'b0;
 		check("Double buffer output after transfer", sound_out[0] === 8'sd127);
+		read_port(1'b0, 8'd1);
+		write_port(1'b0, 8'd0);
+		read_port(1'b0, 8'd0);
+		write_port(1'b1, 8'h02);
+		check("BUFF=0 outputs the written data immediately", sound_out[0] === 8'sd127);
+		write_port(1'b0, 8'd255);
+		@( negedge clk ); enable = 1'b1;
+		@( negedge clk ); enable = 1'b0;
+		check("BUFF=0 output follows A4h", sound_out[0] === -8'sd128);
+		write_port(1'b0, 8'd0);
 
 		sound_in = 8'sd32;
 		write_port(1'b1, 8'h1B);

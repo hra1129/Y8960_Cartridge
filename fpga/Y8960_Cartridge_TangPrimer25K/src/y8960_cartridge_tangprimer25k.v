@@ -187,7 +187,10 @@ module y8960cartridge_tangprimer25k #(
 	wire	[3:0]	w_led;
 	wire signed	[23:0]	w_audio_l;
 	wire signed	[23:0]	w_audio_r;
+	wire signed	[23:0]	w_audio_l_muted;
+	wire signed	[23:0]	w_audio_r_muted;
 	wire			w_audio_valid;
+	wire			w_pcm_mute_off;
 	wire			w_audio_request;
 	wire			w_audio_reset_n;
 	wire	[23:0]	w_i2s_audio_l;
@@ -548,7 +551,8 @@ module y8960cartridge_tangprimer25k #(
 		.bus_rdata				( w_bus_pcm_rdata			),
 		.bus_rdata_en			( w_bus_pcm_rdata_en		),
 		.sound_in				( 8'sd0						),
-		.sound_out				( w_pcm_sound_out			)
+		.sound_out				( w_pcm_sound_out			),
+		.mute_off				( w_pcm_mute_off			)
 	);
 
 	// ---------------------------------------------------------
@@ -754,13 +758,17 @@ module y8960cartridge_tangprimer25k #(
 		.audio_valid		( w_audio_valid				)
 	);
 
+	//	turboR PCM MUTE (A5h/7FE1h bit1 = 0) mutes the whole Y8960 output.
+	assign w_audio_l_muted	= w_pcm_mute_off ? w_audio_l : 24'sd0;
+	assign w_audio_r_muted	= w_pcm_mute_off ? w_audio_r : 24'sd0;
+
 	audio_cdc u_audio_cdc (
 		.clk_src			( clk_42m					),
 		.clk_dst			( clk_24m					),
 		.reset_n			( w_reset_n					),
 		.src_valid			( w_audio_valid				),
-		.src_l				( w_audio_l					),
-		.src_r				( w_audio_r					),
+		.src_l				( w_audio_l_muted			),
+		.src_r				( w_audio_r_muted			),
 		.dst_request		( w_audio_request			),
 		.dst_reset_n		( w_audio_reset_n			),
 		.dst_l				( w_i2s_audio_l				),

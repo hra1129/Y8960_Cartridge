@@ -387,12 +387,14 @@ module tb #(
 		wait( u_dut.w_wait_n === 1'b1 );
 		repeat( 50 ) @( negedge u_dut.clk_42m );
 		$display( "[INFO] boot done at %t", $time );
-		write_io( 16'h00A5, 8'h03 );
+		if( u_dut.w_pcm_mute_off !== 1'b0 || u_dut.w_audio_l_muted !== 24'sd0 || u_dut.w_audio_r_muted !== 24'sd0 ) $fatal(1, "Y8960 output must be muted after reset");
+		write_io( 16'h00A5, 8'h02 );
 		write_io( 16'h00A4, 8'd0 );
 		if( u_dut.w_pcm_sound_out !== 8'sd127 ) $fatal(1, "PCM write/playback integration");
+		if( u_dut.w_pcm_mute_off !== 1'b1 ) $fatal(1, "PCM mute off integration");
 		read_io( 16'h00A5, data );
 		if( BUILTIN ) begin
-			if( data[6:0] !== 7'h03 ) $fatal(1, "Built-in PCM control readback: %02h", data);
+			if( data[6:0] !== 7'h02 ) $fatal(1, "Built-in PCM control readback: %02h", data);
 			read_io( 16'h00A4, data );
 			if( data[7:2] !== 6'd0 ) $fatal(1, "Built-in PCM counter readback: %02h", data);
 		end
@@ -401,15 +403,16 @@ module tb #(
 			read_io( 16'h00A4, data );
 			if( data !== 8'hZZ ) $fatal(1, "Cartridge PCM A4h must leave slot bus Hi-Z");
 		end
-		mem_access( 16'h7FE1, 1'b1, 8'h03, data );
+		mem_access( 16'h7FE1, 1'b1, 8'h02, data );
 		mem_access( 16'h7FE0, 1'b1, 8'd255, data );
 		if( u_dut.w_pcm_sound_out !== -8'sd128 ) $fatal(1, "PCM MMIO write/playback integration");
 		mem_access( 16'h7FE1, 1'b0, 8'd0, data );
-		if( data[6:0] !== 7'h03 ) $fatal(1, "PCM MMIO control readback: %02h", data);
+		if( data[6:0] !== 7'h02 ) $fatal(1, "PCM MMIO control readback: %02h", data);
 		mem_access( 16'h7FE0, 1'b0, 8'd0, data );
 		if( data[7:2] !== 6'd0 ) $fatal(1, "PCM MMIO counter readback: %02h", data);
 		mem_access( 16'h7FE1, 1'b1, 8'd0, data );
 		if( u_dut.w_pcm_sound_out !== 8'sd0 ) $fatal(1, "PCM MMIO mute integration");
+		if( u_dut.w_pcm_mute_off !== 1'b0 || u_dut.w_audio_l_muted !== 24'sd0 || u_dut.w_audio_r_muted !== 24'sd0 ) $fatal(1, "PCM MMIO mute must mute the whole output");
 		$display( "[RESULT] PCM slot integration (BUILTIN=%0d): PASS", BUILTIN );
 		//	Check the latch: sound_out keeps a short high pulse for 512 clocks.
 		write_io( 16'h00AA, 8'h80 );

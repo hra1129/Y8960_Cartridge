@@ -18,6 +18,9 @@ ENASLT			:= 0x0024
 RAMAD1			:= 0xF342
 RAMAD2			:= 0xF343
 EXPTBL			:= 0xFCC1
+SCC_MODE		:= 0x4FFB		; bit0: RAM Mode
+PCM_CONTROL		:= 0x7FE1		; turboR PCM A5h (MMIO)
+PCM_MUTE_OFF	:= 0x02			; bit1 = 0 mutes the whole Y8960 output
 VDP_STATUS		:= 0x99
 
 SC_ENABLER		:= 0x40
@@ -286,6 +289,7 @@ try_slot:
 			cp		a, 'B'
 			scf
 			ret		nz
+			call	bios_ram_mode_off		; Expose 7FFFh before reading Enabler2.
 			ld		a, [cur_slot]
 			ld		hl, 0x7FFF
 			call	RDSLT
@@ -314,6 +318,7 @@ try_slot:
 			ld		a, [cur_slot]
 			ld		hl, 0x7FFF
 			call	WRSLT
+			call	pcm_unmute
 			ld		a, 1
 			ld		[en2_changed], a
 			or		a, a
@@ -338,6 +343,61 @@ write_read_en2:
 			or		a, a
 			ret
 			endscope
+
+; -----------------------------------------------------------------------------
+; pcm_unmute: sets MUTE (bit1) of the turboR PCM control (7FE1h) of cur_slot.
+;   MUTE = 0 after reset mutes the whole Y8960 output. Bits 0, 2-4 are kept.
+; -----------------------------------------------------------------------------
+			scope	pcm_unmute
+pcm_unmute::
+			ld		a, [cur_slot]
+			ld		hl, PCM_CONTROL
+			call	RDSLT
+			and		a, 0x1F
+			or		a, PCM_MUTE_OFF
+			ld		e, a
+			ld		a, [cur_slot]
+			ld		hl, PCM_CONTROL
+			call	WRSLT
+			ei
+			ret
+			endscope
+
+; -----------------------------------------------------------------------------
+; bios_ram_mode_off (same as CANCAN): if the Y8960 BIOS ("MSSE8960" at 4010h)
+;   is found in cur_slot, writes RAM Mode=0 (4FFBh=00h) once.
+;   The BIOS can leave RAM Mode=1 at DOS startup. A RAM bank in BANK1 then
+;   hides Enabler2 at 7FFFh. The BIOS re-enables RAM Mode before changing banks.
+; -----------------------------------------------------------------------------
+			scope	bios_ram_mode_off
+bios_ram_mode_off::
+			ld		hl, 0x4010
+			ld		de, bios_signature
+			ld		b, 8
+sig_loop:
+			push	bc
+			push	de
+			ld		a, [cur_slot]
+			call	RDSLT
+			pop		de
+			pop		bc
+			ex		de, hl
+			cp		a, [hl]
+			ex		de, hl
+			ret		nz
+			inc		hl
+			inc		de
+			djnz	sig_loop
+			ld		a, [cur_slot]
+			ld		hl, SCC_MODE
+			ld		e, 0x00
+			call	WRSLT
+			ei
+			ret
+			endscope
+
+bios_signature:
+			ds		"MSSE8960"
 
 			scope	map_cartridge
 map_cartridge::

@@ -65,7 +65,8 @@ module tr_pcm #(
 	output	[ 7:0]	bus_rdata,
 	output			bus_rdata_en,
 	input signed [7:0]	sound_in,
-	output signed [7:0]	sound_out
+	output signed [7:0]	sound_out,
+	output			mute_off			//	0: mute the whole Y8960 output
 );
 	wire			w_bus_write = bus_cs & bus_valid & bus_write;
 	wire	[ 7:0]	w_wave_in;
@@ -80,7 +81,7 @@ module tr_pcm #(
 	wire			w_counter_low_end;
 	wire	[ 7:0]	w_active_buffer;
 	reg		[ 1:0]	ff_counter;			//	2bit counter (63.5usec)
-	reg				ff_adda;			//	ADDA buffer type select	  0: double buffer, 1: single buffer
+	reg				ff_adda;			//	ADDA buffer type select	  0: single buffer, 1: double buffer
 	reg				ff_mute_off;		//	mute control			  0: mute, 1: active
 	reg				ff_filt;			//	sample hold signal select 0: base signal, 1: filter signal
 	reg				ff_sel;				//	filter input select		  0: D/A converter output, 1: sound_in
@@ -115,7 +116,7 @@ module tr_pcm #(
 		end
 	end
 
-	assign w_active_buffer	= (ff_adda == 1'b0) ? ff_da1 : ff_da0;
+	assign w_active_buffer	= (ff_adda == 1'b1) ? ff_da1 : ff_da0;
 
 	//--------------------------------------------------------------
 	// base counter
@@ -137,7 +138,11 @@ module tr_pcm #(
 			ff_counter <= 2'd0;
 		end
 		else begin
-			if( enable && w_counter_low_end ) begin
+			//	A write to A4h restarts the counter; the prescaler phase is kept.
+			if( w_bus_write && !bus_address ) begin
+				ff_counter <= 2'd0;
+			end
+			else if( enable && w_counter_low_end ) begin
 				ff_counter <= ff_counter + 2'd1;
 			end
 			else begin
@@ -287,5 +292,6 @@ module tr_pcm #(
 	end
 
 	assign sound_out	= (ff_mute_off == 1'b0 ) ? 8'd0 : w_filter_out;
+	assign mute_off		= ff_mute_off;
 	assign bus_ready	= 1'b1;
 endmodule
