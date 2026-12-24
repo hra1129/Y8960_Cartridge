@@ -83,7 +83,7 @@ table.detail_table th.label {  min-width: 8%; width: 8%; }
 </tr>
 <tr>
 <td class="label">Created Time</td>
-<td>Wed Dec 23 15:36:33 2026
+<td>Thu Dec 24 18:45:52 2026
 </td>
 </tr>
 <tr>
@@ -97,15 +97,15 @@ table.detail_table th.label {  min-width: 8%; width: 8%; }
 <tr>
 <td class="label">Place & Route Process</td>
 <td>Running placement:
-   Placement Phase 0: CPU time = 0h 0m 6s, Elapsed time = 0h 0m 6s
-   Placement Phase 1: CPU time = 0h 0m 0.678s, Elapsed time = 0h 0m 0.677s
-   Placement Phase 2: CPU time = 0h 0m 13s, Elapsed time = 0h 0m 13s
+   Placement Phase 0: CPU time = 0h 0m 4s, Elapsed time = 0h 0m 4s
+   Placement Phase 1: CPU time = 0h 0m 0.521s, Elapsed time = 0h 0m 0.521s
+   Placement Phase 2: CPU time = 0h 0m 11s, Elapsed time = 0h 0m 11s
    Placement Phase 3: CPU time = 0h 0m 6s, Elapsed time = 0h 0m 6s
-   Total Placement: CPU time = 0h 0m 26s, Elapsed time = 0h 0m 26s
+   Total Placement: CPU time = 0h 0m 21s, Elapsed time = 0h 0m 21s
 Running routing:
    Routing Phase 0: CPU time = 0h 0m 0.01s, Elapsed time = 0h 0m 0.01s
-   Routing Phase 1: CPU time = 0h 0m 11s, Elapsed time = 0h 0m 11s
-   Routing Phase 2: CPU time = 0h 0m 0.253s, Elapsed time = 0h 0m 0.252s
+   Routing Phase 1: CPU time = 0h 0m 10s, Elapsed time = 0h 0m 10s
+   Routing Phase 2: CPU time = 0h 0m 0.292s, Elapsed time = 0h 0m 0.292s
    Routing Phase 3: CPU time = 0h 0m 0s, Elapsed time = 0h 0m 0s
    Total Routing: CPU time = 0h 0m 11s, Elapsed time = 0h 0m 11s
 Generate output files:
@@ -114,7 +114,7 @@ Generate output files:
 </tr>
 <tr>
 <td class="label">Total Time and Memory Usage</td>
-<td>CPU time = 0h 0m 39s, Elapsed time = 0h 0m 39s, Peak memory usage = 863MB</td>
+<td>CPU time = 0h 0m 34s, Elapsed time = 0h 0m 34s, Peak memory usage = 864MB</td>
 </tr>
 </table>
 <br/>
@@ -129,12 +129,12 @@ Generate output files:
 </tr>
 <tr>
 <td class="label">Logic</td>
-<td>11790/23040</td>
+<td>11821/23040</td>
 <td>52%</td>
 </tr>
 <tr>
 <td class="label">&nbsp &nbsp --LUT,ALU,ROM16</td>
-<td>11790(10541 LUT, 1249 ALU, 0 ROM16)</td>
+<td>11821(10572 LUT, 1249 ALU, 0 ROM16)</td>
 <td>-</td>
 </tr>
 <tr>
@@ -169,7 +169,7 @@ Generate output files:
 </tr>
 <tr>
 <td class="label">CLS</td>
-<td>9778/11520</td>
+<td>9757/11520</td>
 <td>85%</td>
 </tr>
 <tr>
@@ -298,19 +298,14 @@ Generate output files:
 <td> TR TL</td>
 </tr>
 <tr>
-<td class="label">ff_enable</td>
-<td>PRIMARY</td>
-<td> TR TL BR BL</td>
-</tr>
-<tr>
 <td class="label">clk_171m</td>
 <td>PRIMARY</td>
-<td> TR TL BR BL</td>
+<td> TR BR BL</td>
 </tr>
 <tr>
 <td class="label">clk_24m</td>
 <td>PRIMARY</td>
-<td> TL</td>
+<td> TL BL</td>
 </tr>
 <tr>
 <td class="label">clk_42m</td>
@@ -320,7 +315,17 @@ Generate output files:
 <tr>
 <td class="label">u_opl2/w_cen50</td>
 <td>PRIMARY</td>
+<td> TL</td>
+</tr>
+<tr>
+<td class="label">u_opl2/u_opl2_0/u_base/cenop_Z</td>
+<td>PRIMARY</td>
 <td> BL</td>
+</tr>
+<tr>
+<td class="label">ff_enable</td>
+<td>LW</td>
+<td> -</td>
 </tr>
 <tr>
 <td class="label">w_reset_n</td>
@@ -349,11 +354,6 @@ Generate output files:
 </tr>
 <tr>
 <td class="label">u_opllex/rst_n</td>
-<td>LW</td>
-<td> -</td>
-</tr>
-<tr>
-<td class="label">u_scc/u_ikascc/IKASCC_SYNC_MODE.u_player_main/n25_5</td>
 <td>LW</td>
 <td> -</td>
 </tr>

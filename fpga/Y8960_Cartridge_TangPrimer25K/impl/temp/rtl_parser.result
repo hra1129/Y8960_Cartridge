@@ -1524,7 +1524,7 @@
                 "InstLine": 540,
                 "InstName": "u_tr_pcm",
                 "ModuleFile": "C:/Users/hra/Documents/github/HRA_product/Y8960_Cartridge/fpga/Y8960_Cartridge_TangPrimer25K/src/tr_pcm/tr_pcm.v",
-                "ModuleLine": 52,
+                "ModuleLine": 56,
                 "ModuleName": "tr_pcm"
             },
             {

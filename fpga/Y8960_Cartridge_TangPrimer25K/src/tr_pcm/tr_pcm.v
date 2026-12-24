@@ -32,6 +32,10 @@
 // ----------------------------------------------------------------------------
 //	Update history
 // ----------------------------------------------------------------------------
+//	24th, December, 2026
+//		Modified by t.hara
+//		BUFF direction, counter period (1368 clocks), A4h counter reset only
+//		while playing, and the comparator domain fixed to match the turboR.
 //	20th, July, 2022
 //		Bugfix. Remove NON blocking load by t.hara.
 //
@@ -69,15 +73,13 @@ module tr_pcm #(
 	output			mute_off			//	0: mute the whole Y8960 output
 );
 	wire			w_bus_write = bus_cs & bus_valid & bus_write;
-	wire	[ 7:0]	w_wave_in;
 	wire	[ 7:0]	w_wave_out;
-	wire	[ 7:0]	w_sample_hold_in;
-	wire	[ 7:0]	w_filter_in;
-	wire	[ 7:0]	w_filter_out;
-	reg		[ 7:0]	ff_sample_hold;
-	reg		[ 7:0]	ff_wave_out;
-	reg		[10:0]	ff_counter_low;		//	0...1363 (PreScaler by LFSR algorithm)
-	wire			w_lfsr_d0;
+	wire signed [7:0]	w_filter_in;
+	wire signed [7:0]	w_filter_out;
+	reg	signed	[ 7:0]	ff_sample_hold;		//	signed analog level
+	wire	[ 7:0]	w_hold_code;
+	reg	signed	[ 7:0]	ff_wave_out;		//	signed analog level of the D/A converter
+	reg		[10:0]	ff_counter_low;		//	0...1367 (1 line of V9958 at 21.47727MHz)
 	wire			w_counter_low_end;
 	wire	[ 7:0]	w_active_buffer;
 	reg		[ 1:0]	ff_counter;			//	2bit counter (63.5usec)
@@ -121,15 +123,14 @@ module tr_pcm #(
 	//--------------------------------------------------------------
 	// base counter
 	//--------------------------------------------------------------
-	xnor(w_lfsr_d0,ff_counter_low[10],ff_counter_low[8]);
-	assign w_counter_low_end = (ff_counter_low == 11'd67);	// LFSR count = 1364 clock ticks
+	assign w_counter_low_end = (ff_counter_low == 11'd1367);
 
 	always @( posedge clk ) begin
 		if( !reset_n ) begin
 			ff_counter_low <= 11'd0;
 		end
 		else if( enable ) begin
-			ff_counter_low <= w_counter_low_end ? 11'd0 : {ff_counter_low[9:0],w_lfsr_d0};
+			ff_counter_low <= w_counter_low_end ? 11'd0 : (ff_counter_low + 11'd1);
 		end
 	end
 
@@ -138,8 +139,10 @@ module tr_pcm #(
 			ff_counter <= 2'd0;
 		end
 		else begin
-			//	A write to A4h restarts the counter; the prescaler phase is kept.
-			if( w_bus_write && !bus_address ) begin
+			//	A write to A4h restarts the counter while playing (SEL = 0);
+			//	the prescaler phase is kept. While recording (SEL = 1), A4h is
+			//	the compare value and the counter keeps running.
+			if( w_bus_write && !bus_address && !ff_sel ) begin
 				ff_counter <= 2'd0;
 			end
 			else if( enable && w_counter_low_end ) begin
@@ -170,11 +173,11 @@ module tr_pcm #(
 
 	always @( posedge clk ) begin
 		if( !reset_n ) begin
-			ff_sample_hold <= 8'd0;
+			ff_sample_hold <= 8'sd0;
 		end
 		else begin
 			if( enable && !ff_smpl ) begin
-				ff_sample_hold <= w_sample_hold_in;
+				ff_sample_hold <= w_filter_out;
 			end
 			else begin
 				//	hold
@@ -182,8 +185,6 @@ module tr_pcm #(
 		end
 	end
 
-	assign w_sample_hold_in = ( ff_filt ) ? ff_wave_out : w_filter_out;
-	assign w_wave_in		= 8'd127 - sound_in;
 
 	//--------------------------------------------------------------
 	// selector
@@ -245,15 +246,18 @@ module tr_pcm #(
 	end
 
 	//--------------------------------------------------------------
-	// digital filter (T.B.D.: currently through)
+	// digital filter (T.B.D.: currently through, so FILT has no effect)
 	//--------------------------------------------------------------
-	assign w_filter_in	= ( ff_sel == 1'b0 ) ? ff_wave_out : w_wave_in;
+	assign w_filter_in	= ( ff_sel == 1'b0 ) ? ff_wave_out : sound_in;
 	assign w_filter_out = w_filter_in;
 
 	//--------------------------------------------------------------
 	// PCM register read
 	//--------------------------------------------------------------
-	wire w_comp = (w_active_buffer > ff_sample_hold) ? 1'b0 : 1'b1;
+	//	The held signed level is converted to the D/A code that outputs the
+	//	same level (level = 127 - code), and then compared as unsigned codes.
+	assign w_hold_code	= 8'd127 - ff_sample_hold;
+	wire w_comp = (w_active_buffer > w_hold_code) ? 1'b0 : 1'b1;
 	reg [7:0] ff_rdata = 8'hFF;
 	reg ff_rdata_en = 1'b0;
 
